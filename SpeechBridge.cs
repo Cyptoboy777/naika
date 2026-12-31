@@ -50,7 +50,7 @@ partial class App{
   mode.SelectedIndex=Whisper.Available?4:ear.Bank.Count>0?0:1;
   Btn("Teach voice",212,615,118,Teach);
   Btn("Privacy",338,615,70,()=>Process.Start("ms-settings:privacy-microphone"));
-  Add(new Label(),"Local speech • select a mode before turning on the mic",22,653,710,25);
+
  }
  void Teach(){
   if(gate.Stopped||Live||decoding){state.Text="Resume and turn the microphone off first";return;}

@@ -10,7 +10,7 @@ using System.Security.Cryptography;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 
-enum Job { Plan, Window, Type, CalcKey, Unknown, Time, Help, Screen, Calculator, Notepad, Search, Note, Save, Folder, Ask, Stop, Resume, Lock }
+enum Job { Input, Plan, Window, Type, CalcKey, Unknown, Time, Help, Screen, Calculator, Notepad, Search, Note, Save, Folder, Ask, Stop, Resume, Lock }
 class Planner {
  public static readonly Dictionary<string,Job> Words = new Dictionary<string,Job>{
  {"తర్వాతి ట్యాబ్",Job.Window},{"స్క్రోల్ డౌన్",Job.Window},{"బ్రౌజర్ తెరువు",Job.Window},{"next tab",Job.Window},{"previous tab",Job.Window},{"scroll down",Job.Window},{"scroll up",Job.Window},{"maximize",Job.Window},{"minimize",Job.Window},{"restore window",Job.Window},{"switch notepad",Job.Window},{"switch browser",Job.Window},{"switch calculator",Job.Window},{"open browser",Job.Window},
@@ -25,6 +25,7 @@ class Planner {
  public static Job Parse(string input,out string data){
   input=Normalize(input);data=""; string s=input.Trim().TrimEnd('.','!','?',',','।').ToLowerInvariant();
   if(s.StartsWith("hey naika ")){input=input.Trim().Substring(10).Trim();s=s.Substring(10).Trim();}
+  if(Regex.IsMatch(s,@"^(move|click|drag|write|key) ")){data=input.Trim();return Job.Input;}
   Job j;if(Words.TryGetValue(s,out j)){if(j==Job.Window)data=s=="తర్వాతి ట్యాబ్"?"next tab":s=="స్క్రోల్ డౌన్"?"scroll down":s=="బ్రౌజర్ తెరువు"?"open browser":s;return j;}
   foreach(string p in new[]{"type ","press ","do ","చేయి "})if(s.StartsWith(p)){
    data=input.Trim().Substring(p.Length).Trim();
@@ -58,7 +59,7 @@ class Gate {
     case Job.Time:case Job.Help:break;
     case Job.Ask:if(grant<=DateTime.UtcNow)throw new UnauthorizedAccessException();break;
     case Job.Search:if(grant<=DateTime.UtcNow||!Control)throw new UnauthorizedAccessException();break;
-    case Job.Window:case Job.Type:case Job.CalcKey:case Job.Screen:case Job.Note:case Job.Save:case Job.Folder:case Job.Calculator:case Job.Notepad:
+    case Job.Input:case Job.Window:case Job.Type:case Job.CalcKey:case Job.Screen:case Job.Note:case Job.Save:case Job.Folder:case Job.Calculator:case Job.Notepad:
      if(!Control)throw new UnauthorizedAccessException();break;
     default:throw new UnauthorizedAccessException();
    }

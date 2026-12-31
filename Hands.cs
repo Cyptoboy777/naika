@@ -7,13 +7,13 @@ using System.Windows.Automation;
 using System.Runtime.InteropServices;
 using System.Collections.Generic;
 
-class Hands {
+partial class Hands {
  [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr h);
  [DllImport("user32.dll")]static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")]static extern bool ShowWindowAsync(IntPtr h,int cmd);
  [DllImport("user32.dll")]static extern bool IsIconic(IntPtr h);
  [DllImport("user32.dll")]static extern bool IsZoomed(IntPtr h);
- [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out int id);
+ [DllImport("user32.dll")]internal static extern uint GetWindowThreadProcessId(IntPtr h,out int id);
  [DllImport("user32.dll")]static extern bool IsChild(IntPtr parent,IntPtr child);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern IntPtr SendMessageTimeout(IntPtr h,uint msg,IntPtr w,string text,uint flags,uint timeout,out IntPtr result);
  [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")]static extern IntPtr SendNumber(IntPtr h,uint msg,IntPtr w,IntPtr l,uint flags,uint timeout,out IntPtr result);
@@ -25,6 +25,7 @@ class Hands {
    var dirs=new[]{Environment.SystemDirectory,Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)};
    if(!dirs.Any(x=>x.Length>0&&path.StartsWith(x+"\\",StringComparison.OrdinalIgnoreCase)))return "";
    if(file=="msedge.exe"||file=="chrome.exe")return "browser";
+   if(file=="mspaint.exe")return "paint";
    if(file=="notepad.exe")return "notepad";
    if(file=="calculatorapp.exe"||file=="calculator.exe"||file=="win32calc.exe")return "calculator";
   }catch{}return "";
@@ -33,6 +34,11 @@ class Hands {
   int id;GetWindowThreadProcessId(target,out id);return target!=IntPtr.Zero&&id==pid;
  }
  void Bind(string app,CancellationToken t){
+  var watched=Watched;
+  if(watched!=null&&watched.Name==app){
+   if(!watched.Current())throw new InvalidOperationException();
+   target=watched.Window;pid=watched.Id;kind=app;return;
+  }
   target=IntPtr.Zero;
   for(int i=0;i<12;i++){
    t.ThrowIfCancellationRequested();
@@ -78,7 +84,7 @@ class Hands {
   }
   string required=s.Kind==Job.Type?"notepad":s.Kind==Job.CalcKey?"calculator":a.Contains("tab")||a.StartsWith("scroll")?"browser":kind;
   if(required==null)throw new InvalidOperationException();
-  if(!Valid()||kind!=required)Bind(required,t);
+  if(!Valid()||kind!=required||(Watched!=null&&Watched.Name==required))Bind(required,t);
   IntPtr handle=target;
   Action<Action> guard=act=>step(()=>{if(!Valid()||target!=handle)throw new InvalidOperationException();act();});
   if(s.Kind==Job.Window&&(a=="maximize"||a=="minimize"||a=="restore window")){

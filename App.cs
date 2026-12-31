@@ -33,9 +33,9 @@ partial class App:Form {
  }
  bool Yes(string s){return MessageBox.Show(this,s,"NAIKA   /   Permission",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;}
  public App(Vault v){
-  vault=v;Text="NAIKA    /    Windows • 0.2";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
+  vault=v;Text="NAIKA    /    Windows • 0.3";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
   ClientSize=new Size(760,685);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;AutoScroll=true;
-  Add(new Label(),"N A I K A     /     01",22,12,190,32).ForeColor=mint;
+  Add(new Label(),"N A I K A     /     03",22,12,190,32).ForeColor=mint;
   Btn("Mini",219,11,65,Toggle);
   Btn("STOP   F8",293,11,115,StopNow).BackColor=Color.FromArgb(193,46,70);
   state=Add(new Label(),"Starting",22,49,390,30);state.ForeColor=mint;
@@ -75,22 +75,22 @@ partial class App:Form {
   history=Add(new ListBox{BorderStyle=BorderStyle.None},"",438,422,298,180);
   tray=new NotifyIcon{Icon=SystemIcons.Application,Text="NAIKA • Double click to restore"};
   tray.DoubleClick+=(o,e)=>{Show();WindowState=FormWindowState.Normal;Activate();};
-  Resize+=(o,e)=>{if(WindowState==FormWindowState.Minimized){if(Live)Mic(false);Hide();}};
+  Resize+=(o,e)=>{if(WindowState==FormWindowState.Minimized){if(Live)Mic(false);DropWatch();Hide();}};
   clock=new System.Windows.Forms.Timer{Interval=80};
-  clock.Tick+=(o,e)=>{tick++;Invalidate(new Rectangle(25,80,380,144));if(tick%6==0){
+  clock.Tick+=(o,e)=>{tick++;if(tick%15==0)PollWindow();Invalidate(new Rectangle(25,80,380,144));if(tick%6==0){
    stats.Text="F8 "+(armed?"registered":"unavailable")+"     •     "+Environment.WorkingSet/1048576+" MB     •     "+(gate.Control?"Control allowed":"Control off");
    control.Text=gate.Control?"Revoke control":"Allow control";resume.Enabled=armed&&gate.Stopped;
   }};
-  AudioPanel();gate.Control=vault.Read("control")=="v2";gate.Stop(false);
+  AudioPanel();WatchPanel();gate.Control=vault.Read("control")=="v2";gate.Stop(false);
   var startup=gate.Ticket;
   Shown+=(o,e)=>{tray.Visible=true;clock.Start();Brake.Watch(StopNow,ok=>Post(()=>{armed=ok;if(ok&&!stoppedByUser&&startup==gate.Ticket){gate.Resume();state.Text="Ready";}else if(ok){state.Text="Stopped";}else state.Text="F8 unavailable • close conflict and restart";}));};
-  FormClosing+=(o,e)=>{clock.Stop();gate.Stop(false);voice.Silence();EndAudio();whisper.Dispose();tray.Visible=false;tray.Dispose();};
+  FormClosing+=(o,e)=>{clock.Stop();DropWatch();gate.Stop(false);voice.Silence();EndAudio();whisper.Dispose();tray.Visible=false;tray.Dispose();};
  }
  void SaveKey(){
   int i=providers.SelectedIndex;if(i==0||i==7){key.Clear();state.Text="Local route needs no key";return;}
   if(!gate.Stopped&&key.TextLength>0){vault.Write("api"+i,key.Text.Trim());key.Clear();state.Text="Key saved for "+Router.Names[i];}
  }
- void Toggle(){mini=!mini;AutoScroll=!mini;ClientSize=mini?new Size(426,343):new Size(760,685);TopMost=mini;}
+ void Toggle(){DropWatch();mini=!mini;AutoScroll=!mini;ClientSize=mini?new Size(426,343):new Size(760,685);TopMost=mini;}
  protected override void OnPaint(PaintEventArgs e){
   base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
   for(int i=0;i<9;i++){
@@ -119,7 +119,7 @@ partial class App:Form {
  void StopNow(){
   stoppedByUser=true;
   gate.Stop(false);voice.Silence();
-  Post(()=>{if(gate.Stopped){Mic(false);state.Text="Stopped • click Resume to allow new work";}});
+  Post(()=>{if(gate.Stopped){DropWatch();Mic(false);state.Text="Stopped • click Resume to allow new work";}});
  }
  void Lock(){
   gate.Stop(true);StopNow();cmd.Clear();output.Clear();note.Clear();key.Clear();history.Items.Clear();vault.Erase("control");
@@ -138,7 +138,10 @@ partial class App:Form {
   if(gate.Stopped||busy)return;
   busy=true;var t=gate.Ticket;voice.Silence();state.Text="Planning • "+j;
   try{
-   if(j==Job.Unknown||j==Job.Plan||j==Job.Window||j==Job.Type||j==Job.CalcKey||Agent.Multi(input)){
+   if(j==Job.Input){
+    try{Agent.Local(input);}catch(FormatException){state.Text="Unsupported input • see Commands";return;}
+   }
+   if(j==Job.Input||j==Job.Unknown||j==Job.Plan||j==Job.Window||j==Job.Type||j==Job.CalcKey||Agent.Multi(input)){
     await RunGoal(input,j==Job.Plan?data:input,t);return;
    }
    int i=providers.SelectedIndex;string m=model.Text;DateTime until=DateTime.MinValue;
@@ -154,7 +157,7 @@ partial class App:Form {
      case Job.Help:result="Say Hey Naika + time, open calculator, open notepad, check screen, open folder, new note, save note. Stop or lock privacy anytime while listening.\r\nTry do TASK, switch browser, next tab, scroll down, maximize, note TEXT, search TERMS, ask QUESTION. ఆపు / ఆగు = stop.";break;
      case Job.Note:if(data.Length>0)note.AppendText(data+Environment.NewLine);note.Focus();result="Note ready";break;
      case Job.Save:vault.SaveNote(note.Text);result="Encrypted copy verified";break;
-     case Job.Screen:task=Task.Run(()=>{t.ThrowIfCancellationRequested();return Desktop.Screen();},t);break;
+     case Job.Screen:task=Recovery.Read(()=>hands.Observe(),t,n=>Post(()=>state.Text="Refresh attempt "+n));break;
      case Job.Ask:task=Router.Ask(i,m,vault.Read("api"+i),data,t,new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,UseProxy=false});break;
      default:Desktop.Launch(j,j==Job.Folder?vault.Root:data);task=Desktop.Assess(j,t);break;
     }

@@ -12,7 +12,7 @@ class Step {
  public Job Kind; public string Value,Command;
 }
 static class Agent {
- public const string Instruction="Convert this user's English, Telugu or mixed desktop request to a JSON array of 1 to 8 command strings. No markdown. Valid commands: open notepad, switch notepad, type TEXT (literal user-provided single line text in an empty Notepad tab), open calculator, switch calculator, press 7+5= (digits and +-*/= only), switch browser, open browser, next tab, previous tab, scroll up, scroll down, maximize, minimize, restore window, note TEXT, save note, check screen, time, open folder. Switch target before window commands if needed. No other tools. No sending, secrets or web submission. Never invent user content. Return [] if impossible.";
+ public const string Instruction="Convert this user's English, Telugu or mixed desktop request to a JSON array of 1 to 8 command strings. No markdown. Valid commands: open notepad, switch notepad, type TEXT (literal user-provided single line text in an empty Notepad tab), open calculator, switch calculator, press 7+5= (digits and +-*/= only), switch browser, open browser, next tab, previous tab, scroll up, scroll down, maximize, minimize, restore window, note TEXT, save note, check screen, time, open folder. For an explicitly watched window you can also request move X Y, click X Y, drag X Y X Y (coordinates as integer percentages 1-99 only if explicitly given by user), key ctrl+a, key ctrl+tab, key pagedown, write TEXT (Notepad only). Never guess coordinates. Switch target before window commands if needed. No other tools. No sending, secrets or web submission. Never invent user content. Return [] if impossible.";
  static readonly string split=@"\s+(?:and then|then|తర్వాత|తరువాత)\s+";
  public static bool Multi(string s){return Regex.IsMatch(s,split,RegexOptions.IgnoreCase);}
  public static Step[] Local(string s){return Validate(Regex.Split(s.Trim(),split,RegexOptions.IgnoreCase));}
@@ -28,6 +28,7 @@ static class Agent {
    if(x.Length>380||Regex.IsMatch(x,@"[\p{Cc}\p{Cf}]"))throw new FormatException();
    string data;Job j=Planner.Parse(x,out data);
    switch(j){
+    case Job.Input:Gesture.Parse(data);break;
     case Job.Note:case Job.Type:
      if(data.Length==0||Planner.Sensitive(data))throw new FormatException();break;
     case Job.CalcKey:
@@ -42,9 +43,18 @@ static class Agent {
   for(int i=0;i<steps.Length;i++){
    token.ThrowIfCancellationRequested();
    Step s=steps[i];progress(i,"Working • "+s.Kind);
-   Task<string> result=null;
-   gate.Run(s.Kind,token,()=>result=run(s),DateTime.MinValue);
-   var receipt=await result;token.ThrowIfCancellationRequested();
+   string receipt;
+   for(int attempt=0;;attempt++){
+    try{
+     Task<string> result=null;
+     gate.Run(s.Kind,token,()=>result=run(s),DateTime.MinValue);
+     receipt=await result;token.ThrowIfCancellationRequested();break;
+    }catch(Exception e){
+     if(!Recovery.Repeatable(s)||attempt>=2||!(e is InvalidOperationException||e is System.Windows.Automation.ElementNotAvailableException||e is System.Runtime.InteropServices.COMException))throw;
+     token.ThrowIfCancellationRequested();progress(i,"Checking again • "+(attempt+1));
+    }
+    await Task.Delay(200<<attempt,token);
+   }
    if(string.IsNullOrWhiteSpace(receipt))throw new InvalidOperationException();
    progress(i,receipt);
   }
@@ -61,8 +71,14 @@ partial class App{
    if(string.IsNullOrWhiteSpace(goal)||Planner.Sensitive(goal)){state.Text="Blocked • sensitive or invalid task";return;}
    int i=providers.SelectedIndex;var m=model.Text;
    if(i!=0&&i!=7&&vault.Read("api"+i)==""){state.Text="Select a provider and save its key";return;}
+   var watched=hands.Watched;
+   if(watched!=null){
+    var summary=await Recovery.Read(()=>Hands.Describe(watched),t,n=>Post(()=>state.Text="Refreshing window"));
+    if(watched!=hands.Watched||!watched.Current())return;
+    goal=goal+" | Approved window state: "+summary;
+   }
    var deadline=DateTime.UtcNow.AddSeconds(45);
-   if(!Yes("Plan this task with "+Router.Origins[i]+" / "+m+"?\n\n"+goal+"\n\nOnly this text and tool definitions will be sent. No screenshots. Approve within 45s. Retries and provider costs may apply."))return;
+   if(!Yes("Plan this task with "+Router.Origins[i]+" / "+m+"?\n\n"+goal+"\n\nOnly the text above (including any listed window state) and tool definitions will be sent. No screenshots. Approve within 45s. Retries and provider costs may apply."))return;
    Task<string> pending=null;state.Text="Planning • "+Router.Names[i];
    gate.Run(Job.Ask,t,()=>pending=Router.Ask(i,m,vault.Read("api"+i),goal,t,new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,UseProxy=false},true),deadline);
    string raw=await pending;t.ThrowIfCancellationRequested();
@@ -70,7 +86,13 @@ partial class App{
   }
   var plan=string.Join("\r\n",steps.Select((x,n)=>(n+1)+". "+x.Command));
   output.Text=plan;
-  if(generated||steps.Any(x=>x.Kind==Job.Type)){
+  if(steps.Any(x=>x.Kind==Job.Input)){
+   var v=hands.Watched;
+   if(v==null||!v.Current()){state.Text="Choose Watch window first";return;}
+   if(steps.Any(x=>x.Kind==Job.Input&&!Gesture.Parse(x.Value).Allowed(v.Name))){state.Text="Input not supported in "+v.Name;return;}
+   plan="Watched "+v.Name+" • "+plan;
+  }
+  if(generated||steps.Any(x=>x.Kind==Job.Type||x.Kind==Job.Input&&x.Value.StartsWith("write ",StringComparison.OrdinalIgnoreCase))){
    var expires=DateTime.UtcNow.AddSeconds(45);
    if(!Yes("Run these steps once on this PC?\n\n"+plan+"\n\nTyping requires an empty Notepad tab. Confirm the target first. Approval expires in 45 seconds.")||DateTime.UtcNow>expires){state.Text="Plan declined or expired";return;}
   }
@@ -79,7 +101,17 @@ partial class App{
    await Agent.Execute(steps,gate,t,async s=>{
     await Task.Yield();t.ThrowIfCancellationRequested();
     if(s.Kind==Job.Time)return DateTime.Now.ToString("t");
-    if(s.Kind==Job.Screen)return await Task.Run(()=>Desktop.Screen(),t);
+    if(s.Kind==Job.Input){
+     var receipt=await ApplyInput(s,t);
+     var current=hands.Watched;
+     if(current!=null){
+      var summary=await Recovery.Read(()=>Hands.Describe(current),t,n=>Post(()=>state.Text="Rechecking target"));
+      if(current!=hands.Watched)throw new UnauthorizedAccessException();
+      current.Summary=summary;watchStatus.Text="LIVE • "+summary;
+     }
+     return receipt;
+    }
+    if(s.Kind==Job.Screen)return await Task.Run(()=>hands.Observe(),t);
     if(s.Kind==Job.Note||s.Kind==Job.Save){
      gate.Run(s.Kind,t,()=>{if(s.Kind==Job.Note)note.AppendText(s.Value+Environment.NewLine);else vault.SaveNote(note.Text);},DateTime.MinValue);
      return s.Kind==Job.Note?"Note updated":"Encrypted copy verified";

@@ -25,6 +25,28 @@ class Tests {
   string root=Path.Combine(Path.GetTempPath(),"naika"+Guid.NewGuid().ToString("N"));
   try{
    var watch=Stopwatch.StartNew();var v=new Vault(root);
+   Check(Gesture.Parse("click 25 30").Allowed("calculator"),"scoped click");
+   Check(Gesture.Parse("drag 30 40 55 60").Allowed("paint"),"scoped drag");
+   Check(Gesture.Parse("key ctrl+tab").Allowed("browser"),"tab shortcut");
+   Check(!Gesture.Parse("write hello").Allowed("browser"),"browser typing blocked");
+   Check(!Gesture.Parse("click 50 50").Allowed("browser"),"blind web click blocked");
+   foreach(var invalid in new[]{"key alt+f4","key enter","key ctrl+v","drag 1 2","move -1 3","click 100 80","write password"}){
+    try{Gesture.Parse(invalid);throw new Exception("accepted unsafe input");}catch(FormatException){Check(true,"invalid input rejected");}
+   }
+   var recoveryGate=new Gate{Control=true};int tries=0;
+   Agent.Execute(Agent.Local("check screen"),recoveryGate,recoveryGate.Ticket,step=>{
+    if(++tries<3)throw new InvalidOperationException();
+    return Task.FromResult("observed");
+   },(index,message)=>{}).GetAwaiter().GetResult();
+   Check(tries==3,"transient screen recovery");
+   tries=0;
+   try{Agent.Execute(Agent.Local("click 20 40"),recoveryGate,recoveryGate.Ticket,step=>{
+    tries++;throw new InvalidOperationException();
+   },(index,message)=>{}).GetAwaiter().GetResult();}catch(InvalidOperationException){}
+   Check(tries==1,"click never replayed");
+   Check(!Recovery.Repeatable(Agent.Local("type Hello")[0]),"typing never replayed");
+   Check(!Recovery.Repeatable(Agent.Local("next tab")[0]),"tab advance never replayed");
+   Deny(()=>new Hands().Interact(null,Gesture.Parse("move 25 30"),recoveryGate,recoveryGate.Ticket),"input requires watch");
    Check(Agent.Local("open calculator then press 7+5=").Length==2,"local plan");
    Check(Agent.Local("హే నైకా కాలిక్యులేటర్ తెరువు తర్వాత సమయం").Length==2,"Telugu plan");
    Check(Agent.Parse("[\"switch browser\",\"next tab\"]")[1].Kind==Job.Window,"browser plan");
@@ -120,6 +142,7 @@ class Tests {
      }
     }
    }catch(Exception e){lines.Add("Synthetic audio unavailable: "+e.GetBaseException().Message);}
+   DesktopTest.Run(lines.Add);
    lines.Add("Test process working set MiB: "+Environment.WorkingSet/1048576);
    lines.Add("Test process CPU ms: "+Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds);
    return 0;
