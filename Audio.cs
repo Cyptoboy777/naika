@@ -25,6 +25,7 @@ sealed class Capture : IDisposable {
  readonly Queue<short[]> lead=new Queue<short[]>();
  int quiet;double floor=100;
  static void Require(int code){if(code!=0)throw new InvalidOperationException("Audio input error "+code);}
+ public bool Workspace;
  public void Start(Action<short[]> phrase,Action<int> meter){
   var format=new Format{tag=1,channels=1,rate=16000,bytes=32000,align=2,bits=16};
   Require(waveInOpen(out device,uint.MaxValue,ref format,IntPtr.Zero,IntPtr.Zero,0));
@@ -50,7 +51,7 @@ sealed class Capture : IDisposable {
     }
     else if(samples.Count==0){floor=.96*floor+.04*rms;lead.Enqueue(block);if(lead.Count>4)lead.Dequeue();continue;}else quiet++;
     samples.AddRange(block);
-    if(quiet>=15||samples.Count>=150400){
+    if(quiet>=(Workspace?21:15)||samples.Count>=(Workspace?320000:150400)){
      var clip=samples.Take(samples.Count-Math.Max(0,quiet-2)*640).ToArray();samples.Clear();quiet=0;
      if(clip.Length>=2560)phrase(clip);
     }

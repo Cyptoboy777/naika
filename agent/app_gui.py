@@ -12,6 +12,7 @@ from tkinter import ttk, filedialog, messagebox, scrolledtext
 from pathlib import Path
 
 from agent_core import Agent
+from voice import Voice, telugu, unpack
 from llm_router import Settings, HOME, PROVIDERS, save_keys, split_keys, loopback, Router
 from tools import Drive, DESKTOP
 
@@ -57,6 +58,10 @@ class App:
             pass
         self.drive = drive or Drive()
         self.events = queue.Queue()
+        self.voice = Voice(self.events)
+        self.pending = None
+        self.goal = ""
+        self.agent = None
         self.cooldown, self.offset = {}, {}
         self.stop = threading.Event()
         self.running = False
@@ -99,6 +104,9 @@ class App:
             w.pack(side="left", padx=5)
         tk.Button(controls, text="STOP  ·  Esc", bg="#ae3244", fg="white",
                   command=self.panic, padx=15, pady=7).pack(side="right")
+        if self.bridge:
+            self.mic = ttk.Button(controls,text="Mic on",command=lambda:print("toggle",flush=True))
+            self.mic.pack(side="left",padx=6)
         self.go = ttk.Button(controls, text="Run task", command=self.run)
         self.go.pack(side="right", padx=10)
         root.bind_all("<Escape>", lambda e: self.panic())
@@ -189,6 +197,10 @@ class App:
             self.append(self.logs, "Folder not added")
 
     def panic(self):
+        self.pending = None
+        self.voice.cancel()
+        if self.bridge:
+            print("mute",flush=True)
         self.stop.set()
         if self.dialog:
             self.dialog()
@@ -244,20 +256,53 @@ class App:
         ttk.Button(w, text="Reject", command=resolve).pack(side="left", padx=10, pady=8)
         ttk.Button(w, text="Approve once", command=lambda: resolve(True)).pack(side="right", padx=10)
 
-    def run(self):
-        goal = self.task.get("1.0", "end").strip()
+    def spoken(self, text):
+        import re
+        text = text.strip()[:1800]
+        if not text or self.closing:
+            return
+        self.append(self.chat,"మీరు · "+text)
+        if self.bridge:
+            print("heard "+base64.b64encode(text.encode()).decode(),flush=True)
+        if text.casefold().strip(" .!?।") in {"stop","cancel","ఆపు","ఆగు","ఆపండి","ఆపేయ్","స్టాప్","రద్దు చేయి"}:
+            self.panic()
+            return
+        if not self.running:
+            if self.task.get("1.0","end").strip():
+                self.append(self.logs,"ఇప్పటికే టైప్ చేసిన పనిని ముందు పూర్తి చేయండి.")
+                return
+            self.task.insert("1.0",text)
+            self.run()
+            return
+        # Cancel the old plan. Keep verified history and duplicate-write guards.
+        self.pending = (self.pending or self.goal)+"\nLatest user correction: "+text
+        # Resolve a filename correction before any pending file creation is approved.
+        create = re.fullmatch(r"(?:create|write) (?:a )?file (\S+) (?:with|containing) (.+)",self.goal,re.I|re.S)
+        change = re.fullmatch(r"(?:filename|file name|ఫైల్ పేరు|పేరు|name)(?: to| ని)?\s+([\w.-]+)(?: గా|గా)?(?: మార్చు| మార్చండి| change cheyyi)?[.!]?",text,re.I)
+        if create and change and self.dialog and self.agent and not self.agent.tried:
+            self.pending = "create file "+change.group(1).rstrip(".")+" with "+create.group(2)
+        self.stop.set()
+        if self.dialog:
+            self.dialog()
+        self.append(self.logs,"మార్పు అందింది. మిగిలిన పనిని మళ్లీ ప్లాన్ చేస్తున్నాను.")
+
+    def run(self, revised=None):
+        goal = revised or self.task.get("1.0", "end").strip()
         if self.running or not goal:
             return
         self.cfg.safe, self.cfg.vision = self.safe.get(), self.vision.get()
-        if self.cfg.vision and not messagebox.askyesno("Screen access",
+        if not revised and self.cfg.vision and not messagebox.askyesno("Screen access",
                 "Capture the entire primary display during this task? Hide sensitive windows first.",
                 default="no"):
             return
+        self.goal = goal
+        previous = self.agent if revised else None
         self.running = True
         if self.bridge:
             print('working', flush=True)
         self.stop = threading.Event()
-        self.task.delete("1.0", "end")
+        if not revised:
+            self.task.delete("1.0", "end")
         self.append(self.chat, "You · " + goal)
         self.preview.config(image="", text="Waiting for a frame")
         self.preview.img = None
@@ -272,7 +317,12 @@ class App:
                 router.cooldown, router.offset = self.cooldown, self.offset
                 agent = Agent(self.cfg, self.drive, self.approve, self.stop, log,
                               lambda b: self.events.put(("image", b)), router)
-                result = agent.run(goal)
+                if previous:
+                    agent.history = previous.history
+                    agent.tried = previous.tried
+                self.agent = agent
+                agent.telugu = True
+                result = telugu(agent.run(goal))
                 if not self.stop.is_set():
                     self.events.put(("reply", result))
             except InterruptedError:
@@ -280,6 +330,8 @@ class App:
             except Exception as e:
                 detail = str(e)[:400] if type(e) in (RuntimeError, ValueError, PermissionError) else type(e).__name__
                 self.events.put(("log", "Task ended · " + detail))
+                if not self.stop.is_set():
+                    self.events.put(("reply","పని పూర్తి కాలేదు. మోడల్ సెట్టింగ్స్, అనుమతులు చూడండి. "+detail))
             finally:
                 self.events.put(("done", None))
         threading.Thread(target=worker, daemon=True).start()
@@ -291,7 +343,13 @@ class App:
                 self.panic()
         while not self.events.empty():
             name, value = self.events.get_nowait()
-            if name == "disconnect":
+            if name == "voice":
+                revision, text = value
+                if revision == self.voice.generation and self.voice.active:
+                    self.spoken(text)
+            elif name == "mic":
+                self.mic.config(text="Mic off • వింటున్నాను" if value else "Mic on")
+            elif name == "disconnect":
                 self.close()
                 if not self.running:
                     return
@@ -302,6 +360,9 @@ class App:
                     return
                 for w in [self.go, self.settings_btn, self.mount, *self.options]:
                     w.config(state="normal")
+                if self.pending:
+                    updated, self.pending = self.pending, None
+                    self.run(updated)
             elif name == "ask":
                 self.ask(*value)
             elif name == "log":
@@ -312,6 +373,7 @@ class App:
                 self.preview.config(image=self.preview.img, text="")
             elif name == "reply" and not self.stop.is_set():
                 if self.bridge:
+                    self.voice.say(value)
                     print("reply " + base64.b64encode(value.encode()).decode(), flush=True)
                 self.append(self.chat, "Agent · " + value + "\n")
         self.root.after(60, self.poll)
@@ -332,7 +394,21 @@ def main():
             return
         goal = base64.b64decode(raw).decode()
         def disconnect():
-            os.read(0, 1)
+            while True:
+                line = sys.stdin.buffer.readline(1000000)
+                if not line:
+                    break
+                if line.startswith(b"mic "):
+                    app.voice.active = line.strip()==b"mic on"
+                    if not app.voice.active:
+                        app.voice.cancel()
+                    app.events.put(("mic",app.voice.active))
+                elif line.startswith(b"sound "):
+                    app.voice.sound = line.strip()==b"sound on"
+                elif line.startswith(b"pcm "):
+                    app.voice.feed(unpack(line))
+            app.voice.active=False
+            app.voice.cancel()
             app.stop.set()
             app.events.put(("disconnect", None))
         threading.Thread(target=disconnect, daemon=True).start()
@@ -341,6 +417,8 @@ def main():
             app.task.insert("1.0", goal)
             root.after(200, lambda: None if app.stop.is_set() or app.closing else app.run())
     root.mainloop()
+    if bridge:
+        os._exit(0)
 
 
 if __name__ == "__main__":

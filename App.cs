@@ -35,16 +35,16 @@ partial class App:Form {
  }
  bool Yes(string s){return MessageBox.Show(this,s,"NAIKA   /   Permission",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;}
  public App(Vault v){
-  vault=v;Text="NAIKA    /    Windows • 1.3.0";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
+  vault=v;Text="NAIKA    /    Windows • 1.4.0";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
   ClientSize=new Size(760,685);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;AutoScroll=true;
-  Add(new Label(),"N A I K A     /     1.3",22,12,190,32).ForeColor=mint;
+  Add(new Label(),"N A I K A     /     1.4",22,12,190,32).ForeColor=mint;
   Btn("Mini",219,11,65,Toggle);
   Btn("STOP   F8",293,11,115,StopNow).BackColor=Color.FromArgb(193,46,70);
   state=Add(new Label(),"Starting",22,49,390,30);state.ForeColor=mint;
   mic=Add(new Label(),"Microphone off",22,225,380,25);
   listen=Btn("Mic on",22,258,100,()=>Mic(!Live));
   var talk=Btn("Hold to talk",130,258,130,()=>{});
-  talk.MouseDown+=(o,e)=>{voice.Silence();voice.Hold=true;if(!Live){voice.Pushing=true;Mic(true);}};
+  talk.MouseDown+=(o,e)=>{if(agentActive){ToggleMic();return;}voice.Silence();voice.Hold=true;if(!Live){voice.Pushing=true;Mic(true);}};
   talk.MouseUp+=(o,e)=>{voice.Hold=false;if(voice.Pushing)FinishHold();};
   listen.Click+=(o,e)=>listen.Tag=Live?(object)true:null;
   resume=Btn("Resume",268,258,140,()=>{if(armed&&gate.Stopped&&Yes("Allow new commands? Cancelled tasks will stay cancelled.")){gate.Resume();state.Text="Ready";}});
@@ -64,7 +64,7 @@ partial class App:Form {
   Add(new Label(),"Ask for answers   •   Run for commands",22,390,295,30);
   Btn("Agent workspace",22,440,185,()=>OpenAgent(cmd.Text)).BackColor=Color.FromArgb(24,98,90);
   Btn("My AI Drive",216,440,192,OpenDrive);
-  Add(new Label(),"Enter a goal above or say “agent” + your task.",22,484,386,42);
+  Add(new Label(),"Ctrl + Shift + Space   •   Mic on / off",22,484,386,42);
   sound=Add(new CheckBox{Checked=true},"Speak",22,545,94,31);rate=Add(new NumericUpDown{Minimum=-6,Maximum=6},"0",174,548,60,28);
   Add(new Label(),"Rate",128,545,46,30);Btn("Clear data",265,544,143,ClearData);
   stats=Add(new Label(),"",22,582,384,27);
@@ -84,7 +84,7 @@ partial class App:Form {
   history=Add(new ListBox{BorderStyle=BorderStyle.None},"",438,422,298,150);
   tray=new NotifyIcon{Icon=SystemIcons.Application,Text="NAIKA • Double click to restore"};
   tray.DoubleClick+=(o,e)=>{Show();WindowState=FormWindowState.Normal;Activate();};
-  Resize+=(o,e)=>{if(WindowState==FormWindowState.Minimized){if(Live)Mic(false);DropWatch();Hide();}};
+  Resize+=(o,e)=>{if(WindowState==FormWindowState.Minimized){if(Live&&!agentActive)Mic(false);DropWatch();Hide();}};
   clock=new System.Windows.Forms.Timer{Interval=80};
   clock.Tick+=(o,e)=>{tick++;if(tick%15==0)PollWindow();if(tick%6==0){
    stats.Text="F8 "+(armed?"registered":"unavailable")+"     •     "+Environment.WorkingSet/1048576+" MB     •     "+(gate.Control?"Control allowed":"Control off");
@@ -92,9 +92,9 @@ partial class App:Form {
   }};
   AudioPanel();WatchPanel();gate.Control=vault.Read("control")=="v3";gate.Stop(false);
   var startup=gate.Ticket;
-  Shown+=(o,e)=>{tray.Visible=ShowInTaskbar;clock.Start();Brake.Watch(StopNow,ok=>Post(()=>{armed=ok;if(ok&&!stoppedByUser&&startup==gate.Ticket){gate.Resume();state.Text="Ready";}else if(ok){state.Text="Stopped";}else state.Text="F8 unavailable • close conflict and restart";}));};
+  Shown+=(o,e)=>{if(ShowInTaskbar){bar=new ControlBar(ControlClick);bar.Show();}tray.Visible=ShowInTaskbar;clock.Start();Brake.Watch(StopNow,()=>Post(ControlClick),(ok,hot)=>Post(()=>{armed=ok;if(ok&&!stoppedByUser&&startup==gate.Ticket){gate.Resume();state.Text=hot?"Ready":"Mic shortcut busy • use Mic on";}else if(ok){state.Text="Stopped";}else state.Text="F8 unavailable • close conflict and restart";}));};
   FormClosing+=(o,e)=>{
-   clock.Stop();gate.Stop(false);StopAgent();watchGeneration++;hands.Watched=null;
+   if(bar!=null)bar.Dispose();clock.Stop();gate.Stop(false);StopAgent();watchGeneration++;hands.Watched=null;
    voice.Silence();if(Live)EndAudio();whisper.Dispose();
    if(tray.Visible)tray.Visible=false;
   };
@@ -113,13 +113,22 @@ partial class App:Form {
   await Task.Delay(850);while(decoding&&!t.IsCancellationRequested)await Task.Delay(80);
   if(!t.IsCancellationRequested&&voice.Pushing&&!voice.Hold)Mic(false);
  }
+ void ToggleMic(){
+  if(gate.Stopped||!armed){state.Text="Resume first";return;}
+  if(Live){Mic(false);return;}
+  if(gate.Control&&!agentActive&&!busy){
+   if(mode.SelectedIndex<2)mode.SelectedIndex=Whisper.Available?4:mode.SelectedIndex;
+   Mic(true);
+   if(Live)OpenAgent("");
+  }else Mic(true);
+ }
  void WindowsMic(bool on){
   if(on&&!gate.Stopped)try{
    mic.Text="Listening • "+voice.Start(s=>{
     string d;Job j=Planner.Parse(s,out d);
     if(j==Job.Stop){StopNow();return;}
     if(j==Job.Lock){gate.Stop(true);Post(Lock);return;}
-    var t=gate.Ticket;Post(()=>{if(!t.IsCancellationRequested&&!gate.Stopped)Act(s);});
+    var t=gate.Ticket;Post(()=>{if(!t.IsCancellationRequested&&!gate.Stopped){if(agentActive)AgentLine("text "+Pack(s));else Act(s);}});
    });listen.Text="Mic off";return;
   }catch{on=false;mic.Text="No English recognizer or microphone access";voice.Off();return;}
   voice.Pushing=false;voice.Off();listen.Text="Mic on";mic.Text="Microphone off";listen.Tag=null;
@@ -127,7 +136,7 @@ partial class App:Form {
  void StopNow(){
   stoppedByUser=true;StopAgent();
   gate.Stop(false);voice.Silence();
-  Post(()=>{if(gate.Stopped){DropWatch();Mic(false);output.Clear();state.Text="Stopped • click Resume to allow new work";}});
+  Post(()=>{if(gate.Stopped){DropWatch();Mic(false);output.Clear();Caption("ఆపివేశాను • Resume");state.Text="Stopped • click Resume to allow new work";}});
  }
  void Lock(){
   gate.Stop(true);StopNow();cmd.Clear();output.Clear();note.Clear();key.Clear();history.Items.Clear();vault.Erase("control");

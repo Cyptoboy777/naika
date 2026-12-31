@@ -4,6 +4,14 @@ Use the latest release asset from https://github.com/Cyptoboy777/naika/releases.
 
 Unsigned. Verify Get-FileHash .\NAIKA.exe -Algorithm SHA256 against the same release. No separate Python or Node installation. Requires Windows 11 x64, .NET Framework 4.8 and an AVX2 CPU. Do not disable Windows security to run it.
 
+## 1.4.0 • Voice workspace
+
+Click the floating Control computer bar or press Ctrl+Shift+Space. Allow control on first use. Green indicates active recording. Speak directly after enabling the microphone. The same shortcut mutes it. F8 stops both windows. The workspace receives short 16 kHz mono clips by an anonymous local pipe and uses Shruti Telugu offline. Keep the bar visible in a private room. Nearby speech can be interpreted as a command. Cloud mode still requires approval for each text or image transfer. Speech cannot approve a request.
+
+With a task running, a new recognized utterance supersedes the current plan. Pending prompts are rejected. Already sent actions cannot be undone. Remaining work is replanned with up to five recent tool observations. An uninterruptible call may take time to finish. For example, while approval to create old.txt is pending, say “ఫైల్ పేరు revised.txt గా మార్చు”. Inspect the new filename before approving. If recognition changes the filename, reject and type it instead. Free-form tasks need a configured model. The bundled Telugu speech synthesizer is robotic. Recognition is suppressed during playback to avoid echo. Turn off Speak before opening the workspace to disable playback.
+
+Real speech checks use four cropped public Sarvam AI Indic DiarBench Telugu recordings resampled to 16 kHz under CC BY 4.0 (https://huggingface.co/datasets/sarvamai/indic-diarbench, https://creativecommons.org/licenses/by/4.0/). Native script word error counts ignore parenthetical English glosses. These clips test transcription independently from the mid-task UI test, which supplies a Telugu text correction. No user recordings are included. The classic window still uses the original speech implementation.
+
 ## 1.3.0 • Agent workspace
 
 Download NAIKA.exe from the release. One Windows executable includes the classic interface, speech model and a PyInstaller workspace with headless Chromium. The first workspace launch extracts temporary files, so allow disk space. Project files live in %LOCALAPPDATA%/NAIKA/My_AI_Drive and are not deleted by Clear data. Agent settings and optional OS keyring entries are separate from classic settings.

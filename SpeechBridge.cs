@@ -79,28 +79,29 @@ partial class App{
  void EndAudio(){
   if(audio!=null){audio.Cancel();audio.Dispose();audio=null;}
   if(capture!=null){capture.Dispose();capture=null;}
-  learn=-1;mode.Enabled=true;awake=DateTime.MinValue;voice.Level=0;voice.Pushing=false;voice.Off();listen.Text="Mic on";mic.Text="Microphone off";
+  learn=-1;mode.Enabled=true;awake=DateTime.MinValue;voice.Level=0;voice.Pushing=false;voice.Off();listen.Text="Mic on";mic.Text="Microphone off";ReportMic();
  }
  void Mic(bool on){
   if(!on||gate.Stopped){EndAudio();return;}
   if(Live)return;
   mode.Enabled=false;
-  if(mode.SelectedIndex==1){
+  if(mode.SelectedIndex==1&&!agentActive){
    WindowsMic(true);
-   if(voice.On)return;
+   if(voice.On){ReportMic();return;}
    mode.Enabled=true;mode.SelectedIndex=Whisper.Available?4:0;mode.Enabled=false;
    state.Text="Windows speech unavailable • switched mode";
   }
-  if(learn<0&&mode.SelectedIndex==0&&ear.Bank.Count==0){EndAudio();state.Text="Select Teach voice to add a phrase";return;}
+  if(!agentActive&&learn<0&&mode.SelectedIndex==0&&ear.Bank.Count==0){EndAudio();state.Text="Select Teach voice to add a phrase";return;}
   try{
-   audio=new CancellationTokenSource();capture=new Capture();
+   audio=new CancellationTokenSource();capture=new Capture{Workspace=agentActive};
    mic.Text=learn>=0?"Recording • "+Ear.Commands[learn/2]:"Listening • "+mode.Text;
    listen.Text="Mic off";
-   capture.Start(Decode,x=>{if(x<0){EndAudio();state.Text="Audio device disconnected";}else voice.Level=x;});
-  }catch{EndAudio();state.Text="Check Privacy and default input device";}
+   capture.Start(Decode,x=>{if(x<0){EndAudio();state.Text="Audio device disconnected";}else voice.Level=x;});ReportMic();
+  }catch{EndAudio();state.Text="Check Privacy and default input device";Caption(state.Text);}
  }
  async void Decode(short[] pcm){
   if(gate.Stopped||capture==null)return;
+  if(agentActive){AgentLine(AudioLine(pcm));return;}
   var t=audio.Token;var ticket=gate.Ticket;
   try{
    var frames=Ear.Encode(pcm);
@@ -125,7 +126,7 @@ partial class App{
      }
     }finally{decoding=false;}
    }
-   if(ticket.IsCancellationRequested||t.IsCancellationRequested||gate.Stopped)return;
+   if(ticket.IsCancellationRequested||t.IsCancellationRequested||gate.Stopped||agentActive)return;
    if(!string.IsNullOrWhiteSpace(alternate)&&alternate!=s){
     string value;var alt=Planner.Parse(alternate,out value);
     if(alt==Job.Stop||alt==Job.Lock){Act(alternate);return;}

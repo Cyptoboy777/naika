@@ -18,6 +18,31 @@ def verify(root, goal):
             raise RuntimeError(name)
         print("E2E " + name, flush=True)
 
+    import base64, sys, re
+    from voice import Recognizer, unpack, synthesize
+    recognizer = Recognizer()
+    errors = total = 0
+    def words(value):
+        return re.findall(r"[\u0c00-\u0c7fA-Za-z0-9]+",value.lower())
+    for k in range(4):
+        clip = unpack(sys.stdin.buffer.readline())
+        ref = base64.b64decode(sys.stdin.buffer.readline()).decode()
+        actual = recognizer.decode(clip)
+        native = words(re.sub(r"\([^)]*\)", "", ref))
+        heard = words(actual)
+        row = list(range(len(heard)+1))
+        for i,x in enumerate(native,1):
+            new = [i]
+            for j,y in enumerate(heard,1):
+                new.append(min(row[j]+1,new[-1]+1,row[j-1]+(x!=y)))
+            row = new
+        total += len(native)
+        errors += row[-1]
+        print("E2E human",k,"edits",row[-1],"/",len(native),"transcript",actual.encode("unicode_escape").decode()[:1400],flush=True)
+        check(bool(heard),"human decoded "+str(k))
+    print("E2E WER",errors,total,flush=True)
+    check(errors<total, "real Telugu mixed speech")
+    check(len(synthesize("మార్పు అందింది. పని పూర్తయింది."))>10000,"Telugu speech synthesis")
     with tempfile.TemporaryDirectory() as tmp:
         drive = Drive(Path(tmp)/"drive")
         ui = App(root, drive)
@@ -51,6 +76,26 @@ def verify(root, goal):
             root.update()
             time.sleep(.03)
         check(not ui.running and ui.stop.is_set() and not (drive.root/"stopped.txt").exists(),"panic stop")
+        ui.task.insert("1.0","create file old.txt with Revised")
+        ui.go.invoke()
+        deadline=time.monotonic()+12
+        while ui.dialog is None and time.monotonic()<deadline:
+            root.update()
+            time.sleep(.03)
+        check(ui.dialog is not None, "pending approval")
+        ui.voice.active=True
+        ui.events.put(("voice",(ui.voice.generation,"ఫైల్ పేరు revised.txt గా మార్చు")))
+        # Dispatch the correction before approving anything else.
+        while ui.pending is None and ui.goal.startswith("create file old") and time.monotonic()<deadline:
+            root.update()
+            time.sleep(.03)
+        while (ui.running or ui.pending) and time.monotonic()<deadline:
+            root.update()
+            if ui.dialog and "revised.txt" in ui.goal:
+                ui.dialog(True)
+            time.sleep(.03)
+        check(not (drive.root/"old.txt").exists() and (drive.root/"revised.txt").read_text()=="Revised",
+              "midtask correction")
         check(screenshot().startswith(b"\x89PNG"), "screen capture")
         root.destroy()
 

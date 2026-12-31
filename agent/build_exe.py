@@ -18,7 +18,17 @@ if __name__ == "__main__":
     os.environ["PLAYWRIGHT_BROWSERS_PATH"] = "0"
     run("-m", "unittest", "-v", "test_agent")
     run("-m", "playwright", "install", "--only-shell", "chromium")
-    run("-m", "PyInstaller", "--noconfirm", "--clean", "--onefile", "--console" if "--naika" in sys.argv else "--windowed",
+    from shruti_onnx import Shruti
+    from huggingface_hub import hf_hub_download
+    import shutil
+    model = ROOT / "telugu"
+    model.mkdir(exist_ok=True)
+    for name in ("encoder.onnx", "decoder.onnx", "frontend.onnx", "shruti.json"):
+        src = hf_hub_download("udgamlabs/Shruti-ONNX", "te/onnx/"+name)
+        shutil.copyfile(src,model/name)
+    Shruti(str(model))
+    run("-m", "PyInstaller", "--collect-binaries", "onnxruntime",
+        "--exclude-module", "huggingface_hub", "--add-data", "telugu:telugu", "--add-data", "speak:speak", "--noconfirm", "--clean", "--onefile", "--console" if "--naika" in sys.argv else "--windowed",
         "--name", "PersonalAIAgent", "--collect-all", "playwright",
         "--collect-submodules", "keyring.backends", "--collect-all", "mss",
         "--copy-metadata", "keyring", "app_gui.py")

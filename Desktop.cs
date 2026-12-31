@@ -13,20 +13,24 @@ using System.Speech.Synthesis;
 class Brake : NativeWindow {
  [DllImport("user32.dll")]static extern bool RegisterHotKey(IntPtr hwnd,int id,uint mod,uint key);
  [DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr hwnd,int id);
- Action stop;
+ Action stop,toggle;
+ public bool MicReady;
  public bool Ready;
- public Brake(Action a){
+ public Brake(Action a,Action mic=null){
+  toggle=mic;
   stop=a;CreateHandle(new CreateParams());
   Ready=RegisterHotKey(Handle,91,0x4000,119);
+  MicReady=mic!=null&&RegisterHotKey(Handle,92,0x4006,32);
  }
  protected override void WndProc(ref Message m){
   if(m.Msg==0x312&&m.WParam.ToInt32()==91)stop();
+  if(m.Msg==0x312&&m.WParam.ToInt32()==92&&MicReady)toggle();
   base.WndProc(ref m);
  }
- public void Close(){if(Ready)UnregisterHotKey(Handle,91);DestroyHandle();}
- public static void Watch(Action stop,Action<bool> ready){
+ public void Close(){if(MicReady)UnregisterHotKey(Handle,92);if(Ready)UnregisterHotKey(Handle,91);DestroyHandle();}
+ public static void Watch(Action stop,Action mic,Action<bool,bool> ready){
   var thread=new Thread(delegate(){
-   var b=new Brake(stop);ready(b.Ready);
+   var b=new Brake(stop,mic);ready(b.Ready,b.MicReady);
    if(b.Ready)Application.Run();
    b.Close();
   });thread.IsBackground=true;thread.SetApartmentState(ApartmentState.STA);thread.Start();

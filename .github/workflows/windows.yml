@@ -27,14 +27,20 @@ jobs:
           path: local-report.txt
   speech:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Render synthetic test speech
         run: |
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq espeak-ng sox
-          mkdir voices
+          python3 -m venv .qa
+          .qa/bin/pip install -q pyarrow numpy soundfile scipy
+          curl -fL --retry 3 --max-time 300 'https://huggingface.co/datasets/sarvamai/indic-diarbench/resolve/2edac741ebf5aa3b669dfef9a584ddb344d210e4/Telugu/test-00000-of-00001.parquet?download=true' -o telugu.parquet
+          .qa/bin/python qa/speech.py
           for lang in te en; do
             for word in stop time; do
               text="$word"
@@ -87,6 +93,15 @@ jobs:
           if($LASTEXITCODE){throw 'Agent dependencies failed'}
           python -m pip list --format=freeze | Set-Content AGENT-NOTICES.txt
           python -m pip show playwright pyinstaller Pillow mss pyautogui keyring | Add-Content AGENT-NOTICES.txt
+          curl.exe -fL --retry 2 https://github.com/espeak-ng/espeak-ng/releases/download/1.52.0/espeak-ng.msi -o speak.msi
+          if((Get-FileHash speak.msi).Hash -ne '7F673C709EA5DD579D3B5EBB98688CC575328A6AB7438D2BC405B88CEDAEAFB9'){throw 'Speech package mismatch'}
+          $msi=Start-Process msiexec.exe -Wait -PassThru -ArgumentList "/a $PWD\speak.msi /qn TARGETDIR=$PWD\speechpack"
+          if($msi.ExitCode){throw 'Speech unpack failed'}
+          $bin=(Get-ChildItem speechpack -Filter espeak-ng.exe -Recurse | Select-Object -First 1).Directory.FullName
+          Copy-Item $bin agent\speak -Recurse
+          curl.exe -fL --retry 2 https://github.com/espeak-ng/espeak-ng/archive/refs/tags/1.52.0.tar.gz -o espeak-source.tar.gz
+          if($LASTEXITCODE){throw 'Source unavailable'}
+          $env:HF_HUB_DISABLE_XET='1'
           python agent/build_exe.py --naika
           if($LASTEXITCODE -or !(Test-Path agent/dist/PersonalAIAgent.exe)){throw 'Agent bundle missing'}
       - name: Compile Whisper and verify native speech
@@ -111,6 +126,7 @@ jobs:
             report.txt
             THIRD-PARTY.txt
             AGENT-NOTICES.txt
+            espeak-source.tar.gz
   release:
     needs: [verify, local]
     if: contains(github.event.head_commit.message, '[release]')
@@ -133,5 +149,5 @@ jobs:
           foreach($required in @('REAL PASS Notepad Unicode input verified','REAL PASS browser scroll verified','REAL PASS browser visual search','Desktop fixture: drag and release received','PASS mixed phrase open notepad','PASS mixed phrase open calculator','PASS mixed phrase scroll down','PASS mixed phrase time')){
             if(!(Select-String -Path report.txt -Pattern $required -SimpleMatch)){throw "Missing QA evidence: $required"}
           }
-          gh release create v1.3.0 NAIKA.exe SHA256.txt report.txt THIRD-PARTY.txt local-report.txt AGENT-NOTICES.txt --target $env:GITHUB_SHA --verify-tag=false --title "NAIKA 1.3.0 • Agent workspace" --notes "Unsigned Windows x64. Open Agent workspace for files, browser, local Ollama or approved cloud tasks. Separate local Ollama installation for AI, Docker for scripts. See reports for exact test coverage. Based on stable 1.1.1 voice."
+          gh release create v1.4.0 NAIKA.exe SHA256.txt report.txt THIRD-PARTY.txt local-report.txt AGENT-NOTICES.txt espeak-source.tar.gz --target $env:GITHUB_SHA --verify-tag=false --title "NAIKA 1.4.0 • Agent workspace" --notes "Unsigned Windows x64. Open Agent workspace for files, browser, local Ollama or approved cloud tasks. Separate local Ollama installation for AI, Docker for scripts. See reports for exact test coverage. Click Control computer or use Ctrl+Shift+Space for workspace voice. Check recognition before approving actions."
 

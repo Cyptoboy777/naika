@@ -181,7 +181,7 @@ class Tests {
    var f=new Fake();Check(Router.Ask(0,"local","","test",g.Ticket,f).GetAwaiter().GetResult()=="test"&&f.Calls==2,"mock HTTP 429 recovery");
    var pending=Router.Ask(0,"local","","test",g.Ticket,new Fake{Wait=true});g.Stop(false);
    Deny(()=>pending.GetAwaiter().GetResult(),"pending HTTP cancelled");
-   {var b=new Brake(()=>g.Stop(true));lines.Add("F8 registration available: "+b.Ready);b.Close();}
+   {var b=new Brake(()=>g.Stop(true),()=>{});Check(b.MicReady,"Ctrl Shift Space registered");lines.Add("F8 registration available: "+b.Ready);b.Close();}
    lines.Add("English recognizers: "+System.Linq.Enumerable.Count(System.Speech.Recognition.SpeechRecognitionEngine.InstalledRecognizers(),r=>r.Culture.TwoLetterISOLanguageName=="en"));
    v.Write("control","v3");
    watch.Restart();using(var app=new App(v)){
@@ -220,7 +220,7 @@ class Tests {
      app.RunAgent("create file task.txt with Verified NAIKA 42",true,CancellationToken.None,line=>{
       if(line.StartsWith("E2E ")){evidence.Add(line);lines.Add(line);}
      });
-     foreach(var proof in new[]{"workspace GUI","file write and readback","approval rejection","browser form","web to file","screen capture","panic stop"})
+     foreach(var proof in new[]{"real Telugu mixed speech","midtask correction","Telugu speech synthesis","workspace GUI","file write and readback","approval rejection","browser form","web to file","screen capture","panic stop"})
       Check(evidence.Contains("E2E "+proof),"Agent "+proof);
     }
    }

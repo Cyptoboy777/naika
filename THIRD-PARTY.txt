@@ -50,3 +50,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 NAIKA Agent incorporates Python, Tk, Playwright, Chromium headless shell, PyInstaller, MSS, Pillow, PyAutoGUI and keyring. Package versions and project license information are listed in AGENT-NOTICES.txt. Ollama and Docker are separate installs.
+
+Shruti Telugu ONNX • Udgam Labs https://huggingface.co/udgamlabs/Shruti-ONNX and https://github.com/udgamlabs/shruti (Apache 2.0) https://www.apache.org/licenses/LICENSE-2.0
+ONNX Runtime • Microsoft (MIT) https://github.com/microsoft/onnxruntime
+Separate eSpeak NG program v1.52.0 • eSpeak NG contributors (GPLv3+) https://github.com/espeak-ng/espeak-ng. Corresponding source is available in espeak-source.tar.gz in the same release.

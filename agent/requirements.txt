@@ -4,3 +4,6 @@ mss>=10,<11
 PyAutoGUI==0.9.54
 Pillow>=11.3,<14
 pyinstaller>=6.13,<7
+numpy>=1.26,<3
+onnxruntime>=1.20,<2
+shruti-onnx @ https://github.com/udgamlabs/shruti/archive/93e843aeb032026fd3d3614c8624e64feb164dbf.zip#subdirectory=onnx/python
