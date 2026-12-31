@@ -28,7 +28,7 @@ def check():
             seen.append(name)
             return True
         worker = Agent(Settings(local_model="qwen2.5:1.5b"), drive, read_only, Event(), print, lambda _:None)
-        result = worker.run("Call the read_text tool once with path shipping.txt. "
+        result = worker.run("Call the read_text tool once using exactly the relative path 'shipping.txt' without a leading slash or folder. "
                             "Return the number of cartons from the file as digits only. "
                             "Once the result is visible, the task is done.")
         if not seen or "4827" not in result.replace(",", ""):

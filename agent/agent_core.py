@@ -163,6 +163,15 @@ class Agent:
                 name, args = plan_from(infer(PLAN, browser, specs))
                 if name is None:
                     return args
+                if name=="read_text" and isinstance(args,dict) and isinstance(args.get("path"),str):
+                    try:
+                        self.tools.drive.path(args["path"])
+                    except PermissionError:
+                        corrections += 1
+                        if corrections>2:
+                            raise
+                        state["history"].append({"action":name,"error":"Invalid relative path. Use only a file name from the request. No leading slash or drive prefix."})
+                        continue
                 if browser and name in DESKTOP:
                     raise PermissionError("Use screen before desktop interaction")
                 fingerprint = json.dumps([name, args], sort_keys=True)

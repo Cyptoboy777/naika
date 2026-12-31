@@ -156,6 +156,8 @@ class Router:
         failures = []
         for provider, endpoint, model, keys in self.routes():
             payload = dict(model=model, messages=messages, stream=False)
+            if provider == 'OLLAMA':
+                payload['temperature'] = 0
             if tools:
                 payload.update(tools=tools, tool_choice="auto")
             body = json.dumps(payload, ensure_ascii=False).encode()

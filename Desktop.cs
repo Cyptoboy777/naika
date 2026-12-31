@@ -14,20 +14,34 @@ class Brake : NativeWindow {
  [DllImport("user32.dll")]static extern bool RegisterHotKey(IntPtr hwnd,int id,uint mod,uint key);
  [DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr hwnd,int id);
  Action stop,toggle;
- public bool MicReady;
+ [DllImport("user32.dll")]static extern short GetAsyncKeyState(int key);
+ System.Windows.Forms.Timer fallback;
+ bool held;
+ public bool Registered;
+ public bool MicReady {get{return Registered||fallback!=null&&fallback.Enabled;}}
+ internal void Chord(bool ctrl,bool shift,bool space){
+  bool active=ctrl&&shift&&space;
+  if(active&&!held&&toggle!=null)toggle();
+  held=active;
+ }
  public bool Ready;
  public Brake(Action a,Action mic=null){
   toggle=mic;
   stop=a;CreateHandle(new CreateParams());
   Ready=RegisterHotKey(Handle,91,0x4000,119);
-  MicReady=mic!=null&&RegisterHotKey(Handle,92,0x4006,32);
+  Registered=mic!=null&&RegisterHotKey(Handle,92,0x4006,32);
+  if(mic!=null&&!Registered){
+   fallback=new System.Windows.Forms.Timer{Interval=35};
+   fallback.Tick+=(o,e)=>Chord(GetAsyncKeyState(17)<0,GetAsyncKeyState(16)<0,GetAsyncKeyState(32)<0);
+   fallback.Start();
+  }
  }
  protected override void WndProc(ref Message m){
   if(m.Msg==0x312&&m.WParam.ToInt32()==91)stop();
-  if(m.Msg==0x312&&m.WParam.ToInt32()==92&&MicReady)toggle();
+  if(m.Msg==0x312&&m.WParam.ToInt32()==92&&Registered)toggle();
   base.WndProc(ref m);
  }
- public void Close(){if(MicReady)UnregisterHotKey(Handle,92);if(Ready)UnregisterHotKey(Handle,91);DestroyHandle();}
+ public void Close(){if(fallback!=null)fallback.Dispose();if(Registered)UnregisterHotKey(Handle,92);if(Ready)UnregisterHotKey(Handle,91);DestroyHandle();}
  public static void Watch(Action stop,Action mic,Action<bool,bool> ready){
   var thread=new Thread(delegate(){
    var b=new Brake(stop,mic);ready(b.Ready,b.MicReady);

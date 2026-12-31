@@ -181,7 +181,16 @@ class Tests {
    var f=new Fake();Check(Router.Ask(0,"local","","test",g.Ticket,f).GetAwaiter().GetResult()=="test"&&f.Calls==2,"mock HTTP 429 recovery");
    var pending=Router.Ask(0,"local","","test",g.Ticket,new Fake{Wait=true});g.Stop(false);
    Deny(()=>pending.GetAwaiter().GetResult(),"pending HTTP cancelled");
-   {var b=new Brake(()=>g.Stop(true),()=>{});Check(b.MicReady,"Ctrl Shift Space registered");lines.Add("F8 registration available: "+b.Ready);b.Close();}
+   {int toggles=0;var b=new Brake(()=>g.Stop(true),()=>toggles++);
+    Check(b.MicReady,"Ctrl Shift Space available");
+    lines.Add("Shortcut mode "+(b.Registered?"registered":"chord fallback"));
+    b.Chord(true,true,false);b.Chord(true,true,true);b.Chord(true,true,true);b.Chord(false,false,false);b.Chord(true,true,true);
+    Check(toggles==2,"mic toggle once per chord");
+    using(var bar=new ControlBar(()=>{}))using(var bmp=new System.Drawing.Bitmap(bar.Width,bar.Height)){
+     bar.Display(true,"వింటున్నాను");bar.DrawToBitmap(bmp,bar.ClientRectangle);
+     Check(bmp.GetPixel(240,5).R==52,"floating Control computer bar");
+    }
+    lines.Add("F8 registration available: "+b.Ready);b.Close();}
    lines.Add("English recognizers: "+System.Linq.Enumerable.Count(System.Speech.Recognition.SpeechRecognitionEngine.InstalledRecognizers(),r=>r.Culture.TwoLetterISOLanguageName=="en"));
    v.Write("control","v3");
    watch.Restart();using(var app=new App(v)){

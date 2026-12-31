@@ -38,7 +38,7 @@ def verify(root, goal):
             row = new
         total += len(native)
         errors += row[-1]
-        print("E2E human",k,"edits",row[-1],"/",len(native),"transcript",actual.encode("unicode_escape").decode()[:1400],flush=True)
+        print("E2E human",k,"edits",row[-1],"/",len(native),"transcript",actual.encode("unicode_escape").decode()[:160],flush=True)
         check(bool(heard),"human decoded "+str(k))
     print("E2E WER",errors,total,flush=True)
     check(errors<total, "real Telugu mixed speech")
@@ -59,7 +59,7 @@ def verify(root, goal):
             if ui.dialog:
                 ui.dialog(True)
             time.sleep(.03)
-        check(not ui.running and "Verified task.txt" in ui.chat.get("1.0","end")
+        check(not ui.running and "తనిఖీ చేశాను. task.txt" in ui.chat.get("1.0","end")
               and (drive.root/"task.txt").read_text()=="Verified NAIKA 42", "file write and readback")
         ui.task.insert("1.0","create file refused.txt with blocked")
         ui.go.invoke()
