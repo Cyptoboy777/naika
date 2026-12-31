@@ -1,6 +1,6 @@
 # Dependency screening
 
-Initial GitHub page inspection. Labels are repository hints only. Maintenance dates, transitive dependencies, Windows compatibility and model licenses have not been validated across this list. No third-party engine or code from these trees is bundled. NOCA offers much broader actions than this build's fixed permission boundary. We use independent planning, execution and verification instead. Python stacks would add packaging overhead. Whisper and Piper require separate model review. Ollama is an optional external HTTP service.
+Initial GitHub page inspection. Labels are repository hints only. Maintenance dates, transitive dependencies, Windows compatibility and model licenses have not been validated across this list. Update for 0.2: whisper.cpp is built from a pinned revision for Windows, with a checksum-verified multilingual model. See THIRD-PARTY.txt. NOCA offers much broader actions than this build's fixed permission boundary. We use independent planning, execution and verification instead. Python stacks would add packaging overhead. Piper is not bundled. Ollama is an optional external HTTP service.
 
 | Project | Page label | Result |
 |---|---|---|
@@ -32,3 +32,4 @@ Initial GitHub page inspection. Labels are repository hints only. Maintenance da
 | https://github.com/pytest-dev/pytest | MIT license | Page located |
 
 Runtime uses Windows, .NET Framework, SAPI and UI Automation under the user's Windows license. GitHub Actions infrastructure is build-only. Original application source uses the repository MIT license.
+
