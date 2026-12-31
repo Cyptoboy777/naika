@@ -6,13 +6,43 @@ on:
 permissions:
   contents: read
 jobs:
+  speech:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Render synthetic test speech
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq espeak-ng sox
+          mkdir voices
+          for lang in te en; do
+            for word in stop time; do
+              text="$word"
+              if [[ $lang == te && $word == stop ]]; then text='ఆపు'; fi
+              if [[ $lang == te && $word == time ]]; then text='సమయం'; fi
+              for speed in 135 145; do
+                espeak-ng -v "$lang" -s "$speed" -w speech.wav "$text"
+                sox speech.wav -r 16000 -c 1 -b 16 -e signed-integer -L -t raw "voices/$lang-$word-$speed.pcm" silence 1 0.01 0.3% reverse silence 1 0.01 0.3% reverse
+              done
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-voices
+          path: voices/
   verify:
+    needs: speech
     runs-on: windows-latest
     timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-voices
+          path: voices
       - shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
@@ -43,5 +73,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           if ((Get-FileHash NAIKA.exe).Hash -ne (Get-Content SHA256.txt).Split(' ')[0]) {throw 'Hash mismatch'}
-          gh release create "v0.2.0-preview.$env:GITHUB_RUN_NUMBER" NAIKA.exe SHA256.txt report.txt THIRD-PARTY.txt --target $env:GITHUB_SHA --prerelease --title "NAIKA Windows x64 - unsigned preview" --notes "Local Whisper, Telugu and English command parsing, model-assisted plans, limited Windows UI Automation. Physical microphone, Telugu accuracy and external apps need device testing. See README and SECURITY on dev/naika-windows."
+          gh release create "v0.3.0-preview.$env:GITHUB_RUN_NUMBER" NAIKA.exe SHA256.txt report.txt THIRD-PARTY.txt --target $env:GITHUB_SHA --prerelease --title "NAIKA Windows x64 - unsigned preview" --notes "Offline speech, opt-in window observation, scoped mouse and keyboard commands and bounded recovery. See report for synthetic voice results. Physical microphone and non-test applications require device testing. See README and SECURITY on dev/naika-windows."
 

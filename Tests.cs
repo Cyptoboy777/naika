@@ -45,7 +45,24 @@ class Tests {
      var bytes=File.ReadAllBytes("native/upstream/samples/jfk.wav");
      short[] clip=new short[bytes.Length/2];Buffer.BlockCopy(bytes,0,clip,0,clip.Length*2);
      Check(w.Read(clip,"en",CancellationToken.None).Contains("country"),"packaged Whisper English audio");
-     Check(w.Read(tone(470),"te",CancellationToken.None)!=null,"Telugu decoder starts (no language accuracy test)");
+     foreach(string lang in new[]{"te","en"}){
+      var trained=new Ear();
+      Func<string,int,short[]> audio=(word,speed)=>{
+       var raw=File.ReadAllBytes("voices/"+lang+"-"+word+"-"+speed+".pcm");
+       if(raw.Length<4800)throw new InvalidDataException(word+" clip too short");
+       var pcm=new short[raw.Length/2];Buffer.BlockCopy(raw,0,pcm,0,raw.Length);return pcm;
+      };
+      trained.Bank[2]=Ear.Encode(audio("stop",135));trained.Bank[4]=Ear.Encode(audio("time",135));
+      foreach(string word in new[]{"stop","time"}){
+       var pcm=audio(word,145);
+       var transcript=w.Read(pcm,lang,CancellationToken.None);
+       string payload;var intent=Planner.Parse(transcript,out payload);
+       lines.Add("Whisper "+lang+" expected "+word+" heard ["+transcript+"] intent "+intent);
+       string matched=trained.Match(Ear.Encode(pcm));
+       lines.Add("Personal match "+lang+" "+word+" => "+matched);
+       Check(matched==word,lang+" personal speech "+word+" different speed");
+      }
+     }
     }
    }
    string d;foreach(string s in new[]{"stop","naika stop","ఆపు","ఆగు","pause","cancel everything"})Check(Planner.Parse(s,out d)==Job.Stop,s);
