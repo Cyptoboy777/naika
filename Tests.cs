@@ -25,6 +25,26 @@ class Tests {
  static void TraceStep(string name){if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true")File.AppendAllText("progress.txt",name+Environment.NewLine);}
  static void Check(bool ok,string name){if(!ok)throw new Exception(name);lines.Add("PASS "+name);}
  static void Deny(Action a,string name){try{a();}catch(UnauthorizedAccessException){Check(true,name);return;}catch(OperationCanceledException){Check(true,name);return;}throw new Exception(name);}
+ public static int SpeechDiagnostic(){
+   try{
+    TraceStep("Windows speech setup");
+    var info=SpeechRecognitionEngine.InstalledRecognizers().First(x=>x.Culture.TwoLetterISOLanguageName=="en");
+    using(var syn=new SpeechSynthesizer())
+    using(var rec=Voice.Create(info)){
+     TraceStep("Load Windows grammar");Voice.LoadCommands(rec,info);
+     foreach(var phrase in new[]{"hey naika open calculator","stop"}){
+      using(var stream=new MemoryStream()){
+       TraceStep("Synthesize "+phrase);syn.SetOutputToWaveStream(stream);syn.Speak(phrase);syn.SetOutputToNull();
+       stream.Position=0;rec.SetInputToWaveStream(stream);TraceStep("Recognize "+phrase);var heard=rec.Recognize(TimeSpan.FromSeconds(4));
+       lines.Add("Synthetic audio "+phrase+" => "+(heard==null?"no result":heard.Text+" confidence "+heard.Confidence));
+       rec.SetInputToNull();
+      }
+     }
+    }
+   }catch(Exception e){lines.Add("Synthetic audio unavailable: "+e.GetBaseException().Message);}
+  File.WriteAllLines("speech-result.txt",lines);
+  return 0;
+ }
  public static int Run(){
   string root=Path.Combine(Path.GetTempPath(),"naika"+Guid.NewGuid().ToString("N"));
   try{
@@ -178,23 +198,16 @@ class Tests {
     watch.Restart();while(v.Notes().Length<3&&watch.ElapsedMilliseconds<2000){Application.DoEvents();Thread.Sleep(10);}
     Check(v.Notes().Length==3,"UI multi-step note verified");
     app.Act("stop");Application.DoEvents();app.Act("save note");Check(!app.ReadyForTest&&v.Notes().Length==3,"UI stopped");
-    app.Close();
+    TraceStep("Closing app");app.Close();TraceStep("App closed");
    }
-   try{
-    var info=SpeechRecognitionEngine.InstalledRecognizers().First(x=>x.Culture.TwoLetterISOLanguageName=="en");
-    using(var syn=new SpeechSynthesizer())
-    using(var rec=Voice.Create(info)){
-     Voice.LoadCommands(rec,info);
-     foreach(var phrase in new[]{"hey naika open calculator","stop"}){
-      using(var stream=new MemoryStream()){
-       syn.SetOutputToWaveStream(stream);syn.Speak(phrase);syn.SetOutputToNull();
-       stream.Position=0;rec.SetInputToWaveStream(stream);var heard=rec.Recognize(TimeSpan.FromSeconds(4));
-       lines.Add("Synthetic audio "+phrase+" => "+(heard==null?"no result":heard.Text+" confidence "+heard.Confidence));
-       rec.SetInputToNull();
-      }
-     }
-    }
-   }catch(Exception e){lines.Add("Synthetic audio unavailable: "+e.GetBaseException().Message);}
+   TraceStep("Windows speech diagnostic");
+   using(var child=Process.Start(new ProcessStartInfo(Application.ExecutablePath,"--speech-test"){UseShellExecute=false,CreateNoWindow=true})){
+    if(!child.WaitForExit(45000)){
+     child.Kill();child.WaitForExit();
+     lines.Add("Windows English diagnostic timed out • recognition unverified");
+    }else if(child.ExitCode==0&&File.Exists("speech-result.txt"))lines.AddRange(File.ReadAllLines("speech-result.txt"));
+    else lines.Add("Windows English diagnostic unavailable");
+   }
    TraceStep("Desktop fixture");DesktopTest.Run(lines.Add);
 
    lines.Add("Test process working set MiB: "+Environment.WorkingSet/1048576);

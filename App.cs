@@ -13,6 +13,7 @@ partial class App:Form {
  [STAThread]static int Main(string[] args){
   Application.EnableVisualStyles();
   Application.SetCompatibleTextRenderingDefault(false);
+  if(args.Contains("--speech-test"))return Tests.SpeechDiagnostic();
   if(args.Contains("--test"))return Tests.Run();
   try{using(var app=new App(new Vault(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NaikaPreview"))))Application.Run(app);}
   catch{MessageBox.Show("Unable to start. Check local storage and Windows .NET Framework.");return 1;}return 0;
