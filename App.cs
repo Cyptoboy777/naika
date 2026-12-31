@@ -33,7 +33,7 @@ partial class App:Form {
  }
  bool Yes(string s){return MessageBox.Show(this,s,"NAIKA   /   Permission",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;}
  public App(Vault v){
-  vault=v;Text="NAIKA    /    Windows • 1.1";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
+  vault=v;Text="NAIKA    /    Windows • 1.1.1";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
   ClientSize=new Size(760,685);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;AutoScroll=true;
   Add(new Label(),"N A I K A     /     1.1",22,12,190,32).ForeColor=mint;
   Btn("Mini",219,11,65,Toggle);
@@ -49,7 +49,7 @@ partial class App:Form {
   control=Btn("Control off",22,301,184,()=>{
    if(gate.Control){Lock();return;}
    var t=gate.Ticket;
-   if(!gate.Stopped&&Yes("Allow opening Settings and File Explorer, Calculator buttons, Notepad typing, browser tabs and scrolling, window management, local notes and workspace for this profile? Searches still require approval. Lock privacy revokes this.")&&!t.IsCancellationRequested){vault.Write("control","v3");gate.Control=true;}
+   if(!gate.Stopped&&Yes("Allow opening Settings, File Explorer and confirmed VS Code launches, Calculator buttons, Notepad typing, browser tabs and scrolling, window management, local notes and workspace for this profile? Searches still require approval. Lock privacy revokes this.")&&!t.IsCancellationRequested){vault.Write("control","v3");gate.Control=true;}
   });
   Btn("Lock privacy",214,301,194,Lock);
   cmd=Add(new TextBox(),"",22,351,290,30);
@@ -140,7 +140,7 @@ partial class App:Form {
   try{
    if(j==Job.Unknown||j==Job.Ask){
     var local=Conversation.Answer(j==Job.Ask?data:input);
-    if(local!=null){output.Text=local;state.Text="Answered locally";if(sound.Checked)voice.Say(local,(int)rate.Value);return;}
+    if(local!=null){output.Text=local;state.Text="Answered locally";if(sound.Checked&&!Live)voice.Say(local,(int)rate.Value);return;}
    }
    if((j==Job.Find||j==Job.Locate)&&hands.Watched==null){state.Text="Choose Local vision and Watch window first";return;}
    if(j==Job.Input||j==Job.Find||j==Job.Locate){
@@ -150,6 +150,12 @@ partial class App:Form {
     await RunGoal(input,j==Job.Plan?data:input,t);return;
    }
    int i=providers.SelectedIndex;string m=model.Text;DateTime until=DateTime.MinValue;
+   if(j==Job.Editor){
+    if(!gate.Control){state.Text="Allow control first";return;}
+    data=Desktop.EditorPath();
+    if(data==null){state.Text="VS Code missing from standard install folders";return;}
+    if(!Yes("Open a new VS Code window?\n"+data)){state.Text="Cancelled";return;}
+   }
    if(j==Job.Ask||j==Job.Search){
     if(Planner.Sensitive(data)||data.Length==0)throw new UnauthorizedAccessException();
     if(j==Job.Ask&&i!=0&&i!=7&&vault.Read("api"+i)==""){state.Text="Save a key for "+Router.Names[i]+" first";return;}
@@ -160,7 +166,7 @@ partial class App:Form {
    gate.Run(j,t,()=>{
     switch(j){
      case Job.Time:result=DateTime.Now.ToString("t");break;
-     case Job.Help:result="Say Hey Naika + time, open calculator, open notepad, check screen, open folder, new note, save note. Stop or lock privacy anytime while listening.\r\nTry do TASK, switch browser, next tab, scroll down, maximize, note TEXT, search TERMS, ask QUESTION. ఆపు / ఆగు = stop.";break;
+     case Job.Help:result="Say Hey Naika + time, open calculator, open notepad, check screen, open folder, new note, save note. Stop or lock privacy anytime while listening.\r\nTry open vs code, open settings, open file explorer, do TASK, switch browser, next tab, scroll down, maximize, note TEXT, search TERMS, ask QUESTION. ఆపు / ఆగు = stop.";break;
      case Job.Note:if(data.Length>0)note.AppendText(data+Environment.NewLine);note.Focus();result="Note ready";break;
      case Job.Save:vault.SaveNote(note.Text);result="Encrypted copy verified";break;
      case Job.Screen:task=Recovery.Read(()=>hands.Observe(),t,n=>Post(()=>state.Text="Refresh attempt "+n));break;

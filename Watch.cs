@@ -14,7 +14,8 @@ class View {
  internal readonly string Name;
  internal readonly DateTime Expires;
  internal string Summary;
- internal int Changes;
+ internal int Changes,Unchanged;
+ internal long NextPoll;
  internal bool Vision;
  internal string LastState="idle";
  internal View(IntPtr h,int id,string name){Window=h;Id=id;Name=name;Expires=DateTime.UtcNow.AddMinutes(10);}
@@ -132,6 +133,7 @@ partial class App {
   var v=hands.Watched;
   if(v==null||scanning)return;
   if(!v.Current()||!gate.Control||gate.Stopped){DropWatch();return;}
+  if(Stopwatch.GetTimestamp()<v.NextPoll)return;
   scanning=true;
   var t=gate.Ticket;
   try{
@@ -144,7 +146,8 @@ partial class App {
     if(x.State=="protected"){DropWatch();state.Text="Sensitive screen • watch ended";return;}
     text=x.Source+" "+x.State+" • "+x.Words+" words • "+text;
    }
-   if(text!=v.Summary)v.Changes++;
+   if(text!=v.Summary){v.Changes++;v.Unchanged=0;}
+   else if(++v.Unchanged>=4)v.NextPoll=Stopwatch.GetTimestamp()+2*Stopwatch.Frequency;
    v.Summary=text;
    watchStatus.Text="LIVE "+DateTime.Now.ToString("HH:mm:ss")+" • "+text+" • updates "+v.Changes;
   }catch{if(v==hands.Watched){DropWatch();state.Text=v.Vision?"Vision unavailable • check Windows OCR":"Watch ended • target unavailable";}}

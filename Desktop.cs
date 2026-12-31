@@ -92,7 +92,16 @@ class Desktop {
   var list=AutomationElement.RootElement.FindAll(TreeScope.Children,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Window));
   return "Windows detected: "+list.Count+". No titles or contents read.";
  }
+ internal static string EditorPath(){
+  var paths=new[]{Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Microsoft VS Code","Code.exe"),
+   Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","Microsoft VS Code","Code.exe")};
+  return paths.FirstOrDefault(File.Exists);
+ }
  public static void Launch(Job j,string arg){
+  if(j==Job.Editor){
+   if(arg==null||arg!=EditorPath())throw new UnauthorizedAccessException();
+   Process.Start(new ProcessStartInfo(arg,"--new-window"){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(arg)});return;
+  }
   if(j==Job.Settings){Process.Start(new ProcessStartInfo("ms-settings:"){UseShellExecute=true});return;}
   if(j==Job.Explorer){Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe")){UseShellExecute=false});return;}
   if(j==Job.Search){Process.Start(new ProcessStartInfo("https://www.google.com/search?q="+Uri.EscapeDataString(arg)){UseShellExecute=true});return;}
@@ -101,7 +110,7 @@ class Desktop {
   Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,j==Job.Notepad?"notepad.exe":"calc.exe")){UseShellExecute=false,WorkingDirectory=Environment.SystemDirectory});
  }
  public static async Task<string> Assess(Job j,CancellationToken t){
-  if(j==Job.Settings||j==Job.Explorer||j==Job.Folder||j==Job.Search)return "Request sent. Check the destination window.";
+  if(j==Job.Editor||j==Job.Settings||j==Job.Explorer||j==Job.Folder||j==Job.Search)return "Request sent. Check the destination window.";
   for(int n=0;n<5;n++){
    await Task.Delay(500,t).ConfigureAwait(false);
    foreach(string name in j==Job.Notepad?new[]{"notepad"}:new[]{"CalculatorApp","Calculator","Win32Calc"})

@@ -27,12 +27,12 @@ static class Mixed {
   s=Regex.Replace(s,@"\s+"," ").Trim();
   s=Regex.Replace(s,@"(?:ఫైల్ ఎక్స్‌ప్లోరర్|ఫైల్ ఎక్స్ప్లోరర్|file explorer|explorer)","file explorer");
   s=Regex.Replace(s,@"(?:సెట్టింగ్స్|windows settings)","settings");
-  s=Regex.Replace(s,@"^(notepad|calculator|browser|settings|file explorer)(?:ని|ను|ni|nu) ","$1 ");
+  s=Regex.Replace(s,@"^(notepad|calculator|browser|settings|file explorer|vs code|vscode|visual studio code)(?:ని|ను|ni|nu) ","$1 ");
   if(Regex.IsMatch(s,@"^(?:ఇప్పుడు |ippudu |ippudu entha |current |ఇప్పటి )?(?:time|టైం|టైమ్|సమయం)(?: ఎంత| entha| enti| ఎంతైంది)?(?: చెప్పు| చెప్పండి| cheppu| chepu)?$"))return wake+"time";
   if(Regex.IsMatch(s,@"^(?:what time is it now|what is the time|ఇప్పుడు ఎన్ని గంటలు|ippudu enni gantalu)$"))return wake+"time";
-  var open=Regex.Match(s,@"^(notepad|calculator|browser|folder|settings|file explorer) open$");
+  var open=Regex.Match(s,@"^(notepad|calculator|browser|folder|settings|file explorer|vs code|vscode|visual studio code) open$");
   if(open.Success)return wake+"open "+open.Groups[1].Value;
-  if(Regex.IsMatch(s,@"^open (notepad|calculator|browser|folder|settings|file explorer)$"))return wake+s;
+  if(Regex.IsMatch(s,@"^open (notepad|calculator|browser|folder|settings|file explorer|vs code|vscode|visual studio code)$"))return wake+s;
   if(Regex.IsMatch(s,@"^(?:scroll (?:down|up)|(?:next|previous) tab|maximize|minimize|save note|check screen|new note|lock privacy)$"))return wake+s;
   if(s=="down scroll"||s=="up scroll")return wake+"scroll "+s.Split(' ')[0];
   if(Regex.IsMatch(s,@"^(?:time|టైమ్|టైం|సమయం|samayam)(?: (?:cheppu|chepu|చెప్పు|చెప్పండి|entha|ఎంత))?$"))return wake+"time";

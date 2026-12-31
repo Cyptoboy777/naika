@@ -20,7 +20,9 @@ class Insight {
  public bool Ready { get {return State=="ready"||State=="no text";} }
  public static Insight Analyze(string text,string goal){
   string line=Regex.Replace(text.ToLowerInvariant(),@"\s+"," ").Trim();
-  string status=line.Length==0?"no text":
+  string status=Regex.IsMatch(line,@"పాస్‌వర్డ్|పాస్వర్డ్|చెల్లింపు|ఓటీపీ|రహస్య సంకేతం")?"protected":
+   Regex.IsMatch(line,@"లోపం సంభవించింది|ప్రాప్యత నిరాకరించబడింది|తెరవడం సాధ్యం కాలేదు")?"error":
+   Regex.IsMatch(line,@"వేచి ఉండండి|లోడ్ అవుతోంది|కనెక్ట్ అవుతోంది")?"waiting":line.Length==0?"no text":
    Regex.IsMatch(line,@"\b(sign in|log in|password|verification code|checkout|payment|banking|wallet|passwords|one.time code|private key|pin code|passkey)\b")?"protected":
    Regex.IsMatch(line,@"\b(not responding|something went wrong|could not connect|access denied|unable to open|try again|failed to load)\b")?"error":
    Regex.IsMatch(line,@"\b(loading|please wait|starting up|connecting|working on it)\b")?"waiting":"ready";
@@ -105,6 +107,7 @@ partial class Hands {
    if(v==null||v!=Watched||!v.Current())throw new UnauthorizedAccessException();
    var x=await Task.Run(()=>See(v,goal,t),t).ConfigureAwait(false);
    if(x.Ready)return x;
+   if(x.State=="error"&&i<2){await Task.Delay(650,t).ConfigureAwait(false);continue;}
    if(x.State!="waiting"&&x.State!="paused")throw new UnauthorizedAccessException();
    await Task.Delay(500,t).ConfigureAwait(false);
   }

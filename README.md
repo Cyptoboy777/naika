@@ -4,6 +4,12 @@ Use the latest release asset from https://github.com/Cyptoboy777/naika/releases.
 
 Unsigned. Verify Get-FileHash .\NAIKA.exe -Algorithm SHA256 against the same release. No separate Python or Node installation. Requires Windows 11 x64, .NET Framework 4.8 and an AVX2 CPU. Do not disable Windows security to run it.
 
+## 1.1.1
+
+Use “VS Code open cheyyi” as a standalone command. Confirm the executable path to open a new window. This does not run terminal commands. Telugu OCR recognizes selected waiting, error and sensitive screen markers when Windows OCR provides the text. Stable windows are checked less often. Temporary errors are re-read twice without repeating clicks.
+
+In Mixed Auto an unclear direct utterance gets one extra local Whisper pass in Telugu or English. If an alternative appears, review the input before Ask or Run. Stop and privacy lock remain immediate. The extra pass can increase latency. No recording leaves the device.
+
 ## 1.1 interaction
 
 Read the scrollable reply above the microphone in full or Mini mode. Try “hello”, “nee peru enti”, “date cheppu”, or “ఇప్పుడు టైం ఎంత చెప్పు”. Local replies need no key. Use Ask for free-form questions. For example, type “AI అంటే ఏమిటి?” and select Ask. Other answers require a running local model or a configured provider and approval. Answers stay in the text panel. Use Run for supported commands, including “open settings” and “open file explorer”. Re-enable control once for the expanded launch permission. A launch request does not verify the destination.

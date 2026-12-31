@@ -10,10 +10,10 @@ using System.Security.Cryptography;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 
-enum Job { Settings, Explorer, Locate, Find, Input, Plan, Window, Type, CalcKey, Unknown, Time, Help, Screen, Calculator, Notepad, Search, Note, Save, Folder, Ask, Stop, Resume, Lock }
+enum Job { Editor, Settings, Explorer, Locate, Find, Input, Plan, Window, Type, CalcKey, Unknown, Time, Help, Screen, Calculator, Notepad, Search, Note, Save, Folder, Ask, Stop, Resume, Lock }
 class Planner {
  public static readonly Dictionary<string,Job> Words = new Dictionary<string,Job>{
- {"open settings",Job.Settings},{"open file explorer",Job.Explorer},{"open explorer",Job.Explorer},
+ {"open vs code",Job.Editor},{"open vscode",Job.Editor},{"open visual studio code",Job.Editor},{"open settings",Job.Settings},{"open file explorer",Job.Explorer},{"open explorer",Job.Explorer},
  {"తర్వాతి ట్యాబ్",Job.Window},{"స్క్రోల్ డౌన్",Job.Window},{"బ్రౌజర్ తెరువు",Job.Window},{"next tab",Job.Window},{"previous tab",Job.Window},{"scroll down",Job.Window},{"scroll up",Job.Window},{"maximize",Job.Window},{"minimize",Job.Window},{"restore window",Job.Window},{"switch notepad",Job.Window},{"switch browser",Job.Window},{"switch calculator",Job.Window},{"open browser",Job.Window},
  {"stop",Job.Stop},{"naika stop",Job.Stop},{"cancel everything",Job.Stop},{"pause",Job.Stop},{"ఆపు",Job.Stop},{"ఆగు",Job.Stop},{"lock privacy",Job.Lock},{"continue",Job.Resume},
  {"what time is it",Job.Time},{"time",Job.Time},{"టైమ్ చెప్పు",Job.Time},{"సమయం",Job.Time},{"help",Job.Help},{"screen",Job.Screen},{"check screen",Job.Screen},
@@ -62,7 +62,7 @@ class Gate {
     case Job.Time:case Job.Help:break;
     case Job.Ask:if(grant<=DateTime.UtcNow)throw new UnauthorizedAccessException();break;
     case Job.Search:if(grant<=DateTime.UtcNow||!Control)throw new UnauthorizedAccessException();break;
-    case Job.Settings:case Job.Explorer:case Job.Locate:case Job.Find:case Job.Input:case Job.Window:case Job.Type:case Job.CalcKey:case Job.Screen:case Job.Note:case Job.Save:case Job.Folder:case Job.Calculator:case Job.Notepad:
+    case Job.Editor:case Job.Settings:case Job.Explorer:case Job.Locate:case Job.Find:case Job.Input:case Job.Window:case Job.Type:case Job.CalcKey:case Job.Screen:case Job.Note:case Job.Save:case Job.Folder:case Job.Calculator:case Job.Notepad:
      if(!Control)throw new UnauthorizedAccessException();break;
     default:throw new UnauthorizedAccessException();
    }

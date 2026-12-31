@@ -26,6 +26,10 @@ class Whisper : IDisposable {
    err.Wait();return result.Result.Trim().TrimEnd('.','!',',','।').ToLowerInvariant();
   }
  }
+ internal static bool RetryLanguage(string text){
+  string data;
+  return Planner.Parse(text,out data)==Job.Unknown&&Conversation.Answer(text)==null&&!Conversation.Question(text)&&!Agent.Multi(text)&&text!="hey naika";
+ }
  internal static short[] LevelSpeech(short[] pcm){
   int peak=pcm.Aggregate(0,(p,x)=>Math.Max(p,Math.Abs((int)x)));
   if(peak<180||peak>=16000)return pcm;
@@ -107,11 +111,33 @@ partial class App{
    if(decoding)return;
    bool direct=voice.Pushing||voice.Hold||DateTime.UtcNow<awake;
    if(s==""&&direct&&mode.SelectedIndex>=2)s=mixedPhrases.Match(Ear.SpeechFrames(pcm));
+   string alternate=null;
    if(mode.SelectedIndex>=2&&s==""){
     decoding=true;var lang=new[]{"te","en","auto"}[mode.SelectedIndex-2];state.Text="Recognizing locally";
-    try{s=await Task.Run(()=>whisper.Read(Whisper.LevelSpeech(pcm),lang,t),t);}finally{decoding=false;}
+    try{
+     var clip=Whisper.LevelSpeech(pcm);
+     s=await Task.Run(()=>whisper.Read(clip,lang,t),t);
+     if(!t.IsCancellationRequested&&direct&&lang=="auto"&&Whisper.RetryLanguage(s)){
+      state.Text="Checking another language locally";
+      var other=s.Any(c=>c>='అ'&&c<='౿')?"en":"te";
+      try{alternate=await Task.Run(()=>whisper.Read(clip,other,t),t);}
+      catch(IOException){}catch(TimeoutException){}
+     }
+    }finally{decoding=false;}
    }
    if(ticket.IsCancellationRequested||t.IsCancellationRequested||gate.Stopped)return;
+   if(!string.IsNullOrWhiteSpace(alternate)&&alternate!=s){
+    string value;var alt=Planner.Parse(alternate,out value);
+    if(alt==Job.Stop||alt==Job.Lock){Act(alternate);return;}
+    if(!busy){
+     awake=DateTime.MinValue;
+     if(cmd.TextLength==0)cmd.Text=Conversation.Clean(Whisper.RetryLanguage(alternate)&&s!=""?s:alternate);
+     output.Text="Auto: "+s+"\r\nAlternative: "+alternate+"\r\nReview the input before Ask or Run.";
+     state.Text="Two readings • no action taken";
+     if(mini)Toggle();
+    }
+    return;
+   }
    if(string.IsNullOrWhiteSpace(s)){state.Text="No clear speech • try again";return;}
    s=Planner.Normalize(s);
    if(s=="hey naika"){awake=DateTime.UtcNow.AddSeconds(9);voice.Silence();state.Text="Listening for command";return;}

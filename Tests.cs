@@ -29,6 +29,11 @@ class Tests {
   string root=Path.Combine(Path.GetTempPath(),"naika"+Guid.NewGuid().ToString("N"));
   try{
    string intentText;
+   Check(Planner.Parse("VS Code open cheyyi",out intentText)==Job.Editor,"VS Code intent");
+   Check(Whisper.RetryLanguage("unrecognized audio")&&!Whisper.RetryLanguage("ఆపు")&&!Whisper.RetryLanguage("what is AI?"),"retry unclear speech only");
+   Check(Insight.Analyze("వేచి ఉండండి","").State=="waiting","Telugu wait state");
+   Check(Insight.Analyze("చెల్లింపు","").State=="protected","Telugu protected screen");
+   Check(Insight.Analyze("లోపం సంభవించింది","").State=="error","Telugu error state");
    Check(Planner.Parse("please naaku calculator ni open chesi pettu",out intentText)==Job.Calculator,"polite mixed command");
    Check(Planner.Parse("హే నైకా ఇప్పుడు టైం ఎంత చెప్పు",out intentText)==Job.Time,"Telugu wake question");
    Check(Planner.Parse("Chrome open chaiye",out intentText)==Job.Window&&intentText=="open browser","Chrome alias");
