@@ -9,11 +9,11 @@ OpenAI describes [Skydive](https://openai.com/index/meet-skydive/) as a real-tim
 | Interaction | Windows preview | Consequence |
 |---|---|---|
 | Speak a task | WinMM, short voice segments, [whisper.cpp](https://github.com/ggml-org/whisper.cpp) or trained templates | Audio stays on the PC. Waiting for a pause and CPU inference adds latency. |
-| Understand intent | Local grammar first. Approved model requests use a chat-completions endpoint and a bounded JSON array | No screen or microphone streams leave the device. The planner cannot see unexpected UI. |
+| Understand intent | Local grammar first. Approved model requests use a chat-completions endpoint and a bounded JSON array | No screen or microphone streams leave the device. The planner receives only an approved summary of window state, without labels or page text. |
 | Select tools | Validate the whole plan, show generated steps, issue a cancellation ticket and check each action | A plan cannot enable control, run arbitrary commands or submit web forms. |
-| Observe a result | Process and foreground window checks, Windows accessibility patterns, read-back of encrypted notes | Targeted checks can verify a selected tab or note. They cannot judge the quality of arbitrary screen output. |
+| Observe a result | Foreground checks, periodic UI Automation summaries, selection and note verification | Targeted checks can verify a selected tab or note. They cannot judge the quality of arbitrary screen output. |
 | Stop and redirect | Dedicated F8 thread, STOP button, voice when active, explicit resume | Unlike pointer takeover, moving the mouse does not stop automation. A blocking call can finish. |
-| Recover | Poll for application readiness, limited 429 retry and stop on uncertain results | Wrong guesses are not automatically repeated. User supplies a corrected goal. |
+| Recover | Retry transient observations and idempotent focus/state steps twice, limit HTTP retries and halt on uncertainty | Wrong guesses are not automatically repeated. User supplies a corrected goal. |
 
 ## Model path
 
