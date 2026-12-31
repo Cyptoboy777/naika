@@ -1,5 +1,5 @@
 NAIKA - bundled components in Windows release builds
-Eight audio reference clips were synthesized during CI by eSpeak NG (https://github.com/espeak-ng/espeak-ng), with SoX resampling. Neither tool is distributed.
+No training or test recordings are bundled.
 
 whisper.cpp / ggml 4979e04f5dcaccb36057e059bbaed8a2f5288315
 https://github.com/ggml-org/whisper.cpp
@@ -25,8 +25,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Whisper small, multilingual, Q5_1 conversion by ggerganov
-https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-small-q5_1.bin
+Whisper large-v3-turbo, multilingual, Q5_0 conversion by ggerganov
+https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-large-v3-turbo-q5_0.bin
 MIT License
 
 Copyright (c) 2022 OpenAI

@@ -2,67 +2,48 @@ name: Windows release
 on:
   push:
     branches: [dev/naika-windows]
-    paths: ['native/**', '*.cs', 'build.ps1', '.github/workflows/windows.yml']
+    paths: ['qa/**', 'native/**', '*.cs', 'build.ps1', '.github/workflows/windows.yml']
 permissions:
   contents: read
 jobs:
   speech:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
-      - name: Render synthetic test speech
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare human Telugu-English speech from Sarvam AI Indic DiarBench (CC BY 4.0)
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq espeak-ng sox
-          mkdir voices
-          for lang in te en; do
-            for word in stop time; do
-              text="$word"
-              if [[ $lang == te && $word == stop ]]; then text='ఆపు'; fi
-              if [[ $lang == te && $word == time ]]; then text='సమయం'; fi
-              for speed in 135 145; do
-                espeak-ng -v "$lang" -s "$speed" -w speech.wav "$text"
-                sox speech.wav -r 16000 -c 1 -b 16 -e signed-integer -L -t raw "voices/$lang-$word-$speed.pcm" silence 1 0.01 0.3% reverse silence 1 0.01 0.3% reverse
-              done
-            done
-          done
-          for app in notepad calculator time scroll; do
-            first="$app"; last='ఓపెన్ చెయ్యి'
-            if [[ $app == time ]]; then last='చెప్పు'; fi
-            if [[ $app == scroll ]]; then first="scroll down"; last='చెయ్యి'; fi
-            espeak-ng -v en-us -s 132 -w ref-l.wav "$first"
-            espeak-ng -v te -s 140 -w ref-r.wav "$last"
-            sox ref-l.wav ref-trim.wav reverse silence 1 0.01 0.3% reverse
-            sox ref-trim.wav ref-r.wav -r 16000 -c 1 -b 16 -e signed-integer -L -t raw "voices/reference-$app.pcm"
-            espeak-ng -v en-us -s 148 -w left.wav "$first"
-            espeak-ng -v te -s 155 -w right.wav "$last"
-            sox left.wav left-trim.wav reverse silence 1 0.01 0.3% reverse
-            sox left-trim.wav right.wav -r 16000 -c 1 -b 16 -e signed-integer -L -t raw "voices/mix-$app.pcm"
-          done
+          python3 -m venv .qa
+          .qa/bin/pip install -q pyarrow numpy soundfile scipy
+          curl -fL --retry 3 --max-time 300 'https://huggingface.co/datasets/sarvamai/indic-diarbench/resolve/2edac741ebf5aa3b669dfef9a584ddb344d210e4/Telugu/test-00000-of-00001.parquet?download=true' -o telugu.parquet
+          .qa/bin/python qa/speech.py
       - uses: actions/upload-artifact@v4
         with:
-          name: synthetic-voices
+          name: diarbench-voices
+          retention-days: 1
           path: voices/
   verify:
     needs: speech
     runs-on: windows-latest
-    timeout-minutes: 16
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: synthetic-voices
+          name: diarbench-voices
           path: voices
       - name: Compile Whisper and verify native speech
         shell: pwsh
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: ./native/build.ps1
       - name: Package and test Windows desktop and bilingual audio
         shell: pwsh
-        timeout-minutes: 9
+        timeout-minutes: 15
         run: |
           $ErrorActionPreference='Stop'
           ./build.ps1
@@ -92,8 +73,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           if ((Get-FileHash NAIKA.exe).Hash -ne (Get-Content SHA256.txt).Split(' ')[0]) {throw 'Hash mismatch'}
-          foreach($required in @('REAL PASS Notepad Unicode input verified','REAL PASS browser scroll verified','REAL PASS browser visual search','Desktop fixture: drag and release received','PASS mixed phrase open notepad','PASS mixed phrase open calculator','PASS mixed phrase scroll down','PASS mixed phrase time')){
+          foreach($required in @('REAL PASS Notepad Unicode input verified','REAL PASS browser scroll verified','REAL PASS browser visual search','Desktop fixture: drag and release received','PASS no reference audio packaged','PASS real speech has word overlap','PASS human transcript routed to Q&A 3')){
             if(!(Select-String -Path report.txt -Pattern $required -SimpleMatch)){throw "Missing QA evidence: $required"}
           }
-          gh release create v1.1.1 NAIKA.exe SHA256.txt report.txt THIRD-PARTY.txt --target $env:GITHUB_SHA --verify-tag=false --title "NAIKA 1.1.1 for Windows x64" --notes "Unsigned Windows build. Top-panel replies, local FAQ and optional provider Q&A, a second local decoding pass for unclear speech, Telugu OCR state detection, confirmed VS Code launch, mixed-language command matching, optional local window OCR and accessible control navigation. See the attached report for exact test results. Physical microphone accuracy is unverified. App control is limited to supported actions. Review README and SECURITY on dev/naika-windows before use."
+          gh release create v1.2.0 NAIKA.exe SHA256.txt report.txt THIRD-PARTY.txt --target $env:GITHUB_SHA --verify-tag=false --title "NAIKA 1.2.0 for Windows x64" --notes "Natural Telugu-English voice with offline Whisper large-v3-turbo Q5. Hold to talk. Questions use a configured model with confirmation. Opt in to Voice actions for desktop commands. Includes a report on four public human speech samples. Accuracy varies. Unsigned Windows x64."
 

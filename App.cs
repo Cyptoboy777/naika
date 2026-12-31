@@ -35,16 +35,16 @@ partial class App:Form {
  }
  bool Yes(string s){return MessageBox.Show(this,s,"NAIKA   /   Permission",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;}
  public App(Vault v){
-  vault=v;Text="NAIKA    /    Windows • 1.1.1";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
+  vault=v;Text="NAIKA    /    Windows • 1.2.0";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
   ClientSize=new Size(760,685);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;AutoScroll=true;
-  Add(new Label(),"N A I K A     /     1.1",22,12,190,32).ForeColor=mint;
+  Add(new Label(),"N A I K A     /     1.2",22,12,190,32).ForeColor=mint;
   Btn("Mini",219,11,65,Toggle);
   Btn("STOP   F8",293,11,115,StopNow).BackColor=Color.FromArgb(193,46,70);
   state=Add(new Label(),"Starting",22,49,390,30);state.ForeColor=mint;
   mic=Add(new Label(),"Microphone off",22,225,380,25);
   listen=Btn("Mic on",22,258,100,()=>Mic(!Live));
   var talk=Btn("Hold to talk",130,258,130,()=>{});
-  talk.MouseDown+=(o,e)=>{voice.Silence();voice.Hold=true;if(!Live){voice.Pushing=true;Mic(true);}};
+  talk.MouseDown+=(o,e)=>{if(decoding||busy)return;voice.Silence();voice.Hold=true;if(!Live){voice.Pushing=true;Mic(true);}};
   talk.MouseUp+=(o,e)=>{voice.Hold=false;if(voice.Pushing)FinishHold();};
   listen.Click+=(o,e)=>listen.Tag=Live?(object)true:null;
   resume=Btn("Resume",268,258,140,()=>{if(armed&&gate.Stopped&&Yes("Allow new commands? Cancelled tasks will stay cancelled.")){gate.Resume();state.Text="Ready";}});
@@ -62,7 +62,7 @@ partial class App:Form {
   Add(new Label(),"NAIKA   /   REPLY",22,78,210,25);
   Btn("Ask",320,388,88,()=>{var question=cmd.Text.Trim();if(question.Length>0){cmd.Clear();Act("ask "+question);}});
   Add(new Label(),"Ask for answers   •   Run for commands",22,390,295,30);
-  Add(new Label(),"Hold to talk or say “Hey Naika”.\r\nUse “do” for an AI plan. Review each step.\r\nF8 stops active tasks.",22,438,380,86);
+  Add(new Label(),"Hold to talk • Natural mode answers questions.\r\nEnable Voice actions for desktop commands.\r\nF8 stops active tasks.",22,438,380,86);
   sound=Add(new CheckBox{Checked=true},"Speak",22,545,94,31);rate=Add(new NumericUpDown{Minimum=-6,Maximum=6},"0",174,548,60,28);
   Add(new Label(),"Rate",128,545,46,30);Btn("Clear data",265,544,143,ClearData);
   stats=Add(new Label(),"",22,582,384,27);
@@ -108,7 +108,7 @@ partial class App:Form {
  void Post(Action a){try{BeginInvoke(a);}catch(InvalidOperationException){}}
  async void FinishHold(){
   var t=gate.Ticket;
-  await Task.Delay(850);while(decoding&&!t.IsCancellationRequested)await Task.Delay(80);
+  await Task.Delay(1250);while(decoding&&!t.IsCancellationRequested)await Task.Delay(80);
   if(!t.IsCancellationRequested&&voice.Pushing&&!voice.Hold)Mic(false);
  }
  void WindowsMic(bool on){
@@ -125,7 +125,7 @@ partial class App:Form {
  void StopNow(){
   stoppedByUser=true;
   gate.Stop(false);voice.Silence();
-  Post(()=>{if(gate.Stopped){DropWatch();Mic(false);output.Clear();state.Text="Stopped • click Resume to allow new work";}});
+  Post(()=>{if(gate.Stopped){DropWatch();Mic(false);if(cmd.Text==lastHeard)cmd.Clear();lastHeard="";output.Clear();state.Text="Stopped • click Resume to allow new work";}});
  }
  void Lock(){
   gate.Stop(true);StopNow();cmd.Clear();output.Clear();note.Clear();key.Clear();history.Items.Clear();vault.Erase("control");
@@ -148,7 +148,7 @@ partial class App:Form {
   try{
    if(j==Job.Unknown||j==Job.Ask){
     var local=Conversation.Answer(j==Job.Ask?data:input);
-    if(local!=null){output.Text=local;state.Text="Answered locally";if(sound.Checked&&!Live)voice.Say(local,(int)rate.Value);return;}
+    if(local!=null){output.Text=local;state.Text="Answered locally";if(sound.Checked&&(!Live||voice.Pushing))voice.Say(local,(int)rate.Value);return;}
    }
    if((j==Job.Find||j==Job.Locate)&&hands.Watched==null){state.Text="Choose Local vision and Watch window first";return;}
    if(j==Job.Input||j==Job.Find||j==Job.Locate){
@@ -187,7 +187,7 @@ partial class App:Form {
    t.ThrowIfCancellationRequested();output.Text=string.IsNullOrWhiteSpace(result)?"No answer received. Try another model.":result;state.Text="Ready";
    history.Items.Insert(0,DateTime.Now.ToString("T")+"    "+j);
    if(history.Items.Count>80)history.Items.RemoveAt(80);
-   if(sound.Checked&&j!=Job.Help&&j!=Job.Ask&&!gate.Stopped)voice.Say(result,(int)rate.Value);
+   if(sound.Checked&&j!=Job.Help&&!gate.Stopped&&(!Live||voice.Pushing)&&!string.IsNullOrWhiteSpace(result))voice.Say(result.Substring(0,Math.Min(600,result.Length)),(int)rate.Value);
   }catch(UnauthorizedAccessException){state.Text="Blocked • check control or sensitive text";}
   catch(OperationCanceledException){if(!gate.Stopped)state.Text="Timed out";}
   catch(HttpRequestException){if(!gate.Stopped)state.Text="Check model service or internet connection";}

@@ -45,12 +45,33 @@ class Tests {
   File.WriteAllLines("speech-result.txt",lines);
   return 0;
  }
+ static string[] Words(string s){
+  s=System.Text.RegularExpressions.Regex.Replace(s.ToLowerInvariant(),@"\([^)]*\)|[\u200c\u200d]","");
+  return System.Text.RegularExpressions.Regex.Split(s,@"[^\p{L}\p{M}\p{N}]+").Where(x=>x.Length>0).ToArray();
+ }
+ static int Distance(string[] a,string[] b){
+  int[] row=Enumerable.Range(0,b.Length+1).ToArray();
+  for(int i=1;i<=a.Length;i++){
+   int prev=row[0];row[0]=i;
+   for(int j=1;j<=b.Length;j++){
+    int old=row[j];
+    row[j]=Math.Min(prev+(a[i-1]==b[j-1]?0:1),1+Math.Min(old,row[j-1]));prev=old;
+   }
+  }
+  return row[b.Length];
+ }
  public static int Run(){
   string root=Path.Combine(Path.GetTempPath(),"naika"+Guid.NewGuid().ToString("N"));
   try{
    string intentText;
    Check(Planner.Parse("VS Code open cheyyi",out intentText)==Job.Editor,"VS Code intent");
-   Check(Whisper.RetryLanguage("unrecognized audio")&&!Whisper.RetryLanguage("ఆపు")&&!Whisper.RetryLanguage("what is AI?"),"retry unclear speech only");
+   Check(Whisper.Route("హే నైకా ఈ project గురించి వివరించు",false)=="ask ఈ project గురించి వివరించు","free form Telugu English question");
+   Check(Whisper.Route("open calculator then press 7",false)=="ask open calculator then press 7","conversation blocks multi-step execution");
+   Check(Whisper.Route("note new idea",false)=="ask note new idea","conversation blocks note mutation");
+   Check(Whisper.Route("open calculator",true)=="open calculator","opt in voice actions");
+   Check(Whisper.Route("ఆపు",false)=="ఆపు","voice stop priority");
+   Check(Whisper.Route("what is recursion",false)=="ask what is recursion","English conversation");
+   Check(Whisper.Route("ask AI అంటే ఏమిటి",false)=="ask AI అంటే ఏమిటి","single question prefix");
    Check(Insight.Analyze("వేచి ఉండండి","").State=="waiting","Telugu wait state");
    Check(Insight.Analyze("చెల్లింపు","").State=="protected","Telugu protected screen");
    Check(Insight.Analyze("లోపం సంభవించింది","").State=="error","Telugu error state");
@@ -121,43 +142,25 @@ class Tests {
      var bytes=File.ReadAllBytes("native/upstream/samples/jfk.wav");
      short[] clip=new short[bytes.Length/2];Buffer.BlockCopy(bytes,0,clip,0,clip.Length*2);
      Check(w.Read(clip,"en",CancellationToken.None).Contains("country"),"packaged Whisper English audio");
-     Check(Ear.MixedPhrases().Match(Ear.SpeechFrames(new short[16000]))=="","ignore silence");
-     Check(Ear.MixedPhrases().Match(Ear.SpeechFrames(tone(470)))=="","ignore sustained tone");
-     foreach(string name in new[]{"notepad","calculator","time","scroll"}){
-      byte[] mixed=File.ReadAllBytes("voices/mix-"+name+".pcm");short[] speech=new short[mixed.Length/2];Buffer.BlockCopy(mixed,0,speech,0,mixed.Length);
-      var phraseBank=Ear.MixedPhrases();
-      var clean=Ear.SpeechFrames(speech);
-      var matchedIntent=phraseBank.Match(clean);
-      lines.Add("DTW costs "+name+" "+string.Join(", ",phraseBank.Bank.Select(x=>Ear.Commands[x.Key/2]+"="+Ear.Distance(clean,x.Value).ToString("F3"))));
-      string expected=name=="time"?"time":name=="scroll"?"scroll down":"open "+name;
-      lines.Add("Mix reference "+name+" => "+matchedIntent);
-      Check(matchedIntent==expected,"mixed phrase "+expected+" with held-out timing");
-      foreach(string language in new[]{"auto"}){
-       string phrase=w.Read(speech,language,CancellationToken.None),payload;
-       var classified=Planner.Parse(phrase,out payload);
-       lines.Add("Mix "+language+" "+name+" => ["+phrase+"] "+classified+" "+payload);
-      }
+     Check(!typeof(Tests).Assembly.GetManifestResourceNames().Any(x=>x.EndsWith(".pcm")),"no reference audio packaged");
+     lines.Add(File.ReadAllText("voices/credit.txt"));
+     int total=0,errors=0;
+     for(int k=0;k<4;k++){
+      var path="voices/human"+k;
+      var raw=File.ReadAllBytes(path+".pcm");var samples=new short[raw.Length/2];Buffer.BlockCopy(raw,0,samples,0,raw.Length);
+      Check(samples.Length>=60000&&samples.Length<=165000,"real speech length "+k);
+      var reference=File.ReadAllText(path+".txt");
+      var heard=w.Read(Whisper.LevelSpeech(samples),"mixed",CancellationToken.None);
+      var words=Words(reference);var actual=Words(heard);
+      int edits=Distance(words,actual);errors+=edits;total+=words.Length;
+      lines.Add("Human "+k+" reference "+reference);
+      lines.Add("Human "+k+" heard "+heard+" | edits "+edits+"/"+words.Length);
+      Check(actual.Length>0,"human speech decoded "+k);
+      string body;
+      Check(Planner.Parse(Whisper.Route(heard,false),out body)==Job.Ask,"human transcript routed to Q&A "+k);
      }
-     foreach(string lang in new[]{"te","en"}){
-      var trained=new Ear();
-      Func<string,int,short[]> audio=(word,speed)=>{
-       var raw=File.ReadAllBytes("voices/"+lang+"-"+word+"-"+speed+".pcm");
-       if(raw.Length<4800)throw new InvalidDataException(word+" clip too short");
-       var pcm=new short[raw.Length/2];Buffer.BlockCopy(raw,0,pcm,0,raw.Length);return pcm;
-      };
-      trained.Bank[2]=Ear.Encode(audio("stop",135));trained.Bank[4]=Ear.Encode(audio("time",135));
-      foreach(string word in new[]{"stop","time"}){
-       var pcm=audio(word,145);
-       TraceStep("Decoding "+lang+" "+word);
-       var transcript=w.Read(pcm,lang,CancellationToken.None);
-       string payload;var intent=Planner.Parse(transcript,out payload);
-       lines.Add("Whisper "+lang+" expected "+word+" heard ["+transcript+"] intent "+intent);
-       Check(Ear.BuiltIn().Match(Ear.Encode(pcm))==word,lang+" built-in phrase "+word+" different speed");
-       string matched=trained.Match(Ear.Encode(pcm));
-       lines.Add("Personal match "+lang+" "+word+" => "+matched);
-       Check(matched==word,lang+" personal speech "+word+" different speed");
-      }
-     }
+     lines.Add("Human WER (native script, parenthetical gloss removed): "+errors+"/"+total);
+     Check(total>0&&errors<total,"real speech has word overlap");
     }
    }
    string d;foreach(string s in new[]{"stop","naika stop","ఆపు","ఆగు","pause","cancel everything"})Check(Planner.Parse(s,out d)==Job.Stop,s);

@@ -13,22 +13,25 @@ class Whisper : IDisposable {
  string root;
  public static bool Available {get{return Assembly.GetExecutingAssembly().GetManifestResourceNames().Contains("voice.bin");}}
  public static string Transcribe(short[] samples,string lang,CancellationToken t,string path){
-  if(!new[]{"auto","te","en"}.Contains(lang))throw new ArgumentException();
+  if(!new[]{"auto","te","en","mixed"}.Contains(lang))throw new ArgumentException();
   t.ThrowIfCancellationRequested();
   var start=new ProcessStartInfo(Path.Combine(path,"ears.exe"),lang){UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=path,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8};
   using(var p=Process.Start(start))
   using(t.Register(()=>{try{if(!p.HasExited)p.Kill();}catch{}})){
    var result=p.StandardOutput.ReadToEndAsync();var err=p.StandardError.ReadToEndAsync();
-   using(var stdin=p.StandardInput.BaseStream){byte[] data=new byte[Math.Min(samples.Length,159990)*2];Buffer.BlockCopy(samples,0,data,0,data.Length);stdin.Write(data,0,data.Length);}
-   if(!p.WaitForExit(30000)){p.Kill();throw new TimeoutException();}
+   using(var stdin=p.StandardInput.BaseStream){byte[] data=new byte[Math.Min(samples.Length,383990)*2];Buffer.BlockCopy(samples,0,data,0,data.Length);stdin.Write(data,0,data.Length);}
+   if(!p.WaitForExit(120000)){p.Kill();throw new TimeoutException();}
    t.ThrowIfCancellationRequested();
    if(p.ExitCode!=0)throw new IOException("Speech worker failed");
-   err.Wait();return result.Result.Trim().TrimEnd('.','!',',','।').ToLowerInvariant();
+   err.Wait();return result.Result.Trim().TrimEnd('.','!',',','।');
   }
  }
- internal static bool RetryLanguage(string text){
+ internal static string Route(string text,bool actions){
   string data;
-  return Planner.Parse(text,out data)==Job.Unknown&&Conversation.Answer(text)==null&&!Conversation.Question(text)&&!Agent.Multi(text)&&text!="hey naika";
+  var job=Planner.Parse(text,out data);
+  if(job==Job.Stop||job==Job.Lock||job==Job.Time||job==Job.Help||job==Job.Ask)return text;
+  if(actions&&(job!=Job.Unknown||Agent.Multi(text)))return text;
+  return "ask "+Conversation.Clean(text);
  }
  internal static short[] LevelSpeech(short[] pcm){
   int peak=pcm.Aggregate(0,(p,x)=>Math.Max(p,Math.Abs((int)x)));
@@ -49,14 +52,17 @@ class Whisper : IDisposable {
  public void Dispose(){if(root==null)return;try{File.Delete(Path.Combine(root,"ears.exe"));File.Delete(Path.Combine(root,"voice.bin"));Directory.Delete(root);}catch(IOException){}catch(UnauthorizedAccessException){}}
 }
 partial class App{
- readonly Ear ear=new Ear(),baseline=Ear.BuiltIn(),mixedPhrases=Ear.MixedPhrases();readonly Whisper whisper=new Whisper();Capture capture;
+ readonly Ear ear=new Ear();readonly Whisper whisper=new Whisper();Capture capture;
+ string lastHeard="";
+ CheckBox voiceActions;
  ComboBox mode;int learn=-1;bool decoding;DateTime awake;CancellationTokenSource audio;
  bool Live {get{return capture!=null||voice.On;}}
  void AudioPanel(){
   ear.Load(vault);
+  voiceActions=Add(new CheckBox(),"Voice actions",248,76,160,27);
   mode=Add(new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList},"",22,620,182,29);
   mode.Items.AddRange(new[]{"Personal phrases","Windows English"});
-  if(Whisper.Available)mode.Items.AddRange(new[]{"Whisper • తెలుగు","Whisper • English","Mixed • Auto"});
+  if(Whisper.Available)mode.Items.AddRange(new[]{"Whisper • తెలుగు","Whisper • English","Natural • తెలుగు + EN"});
   mode.SelectedIndex=Whisper.Available?4:ear.Bank.Count>0?0:1;
   Btn("Teach voice",212,615,118,Teach);
   Btn("Privacy",338,615,70,()=>Process.Start("ms-settings:privacy-microphone"));
@@ -93,7 +99,7 @@ partial class App{
   }
   if(learn<0&&mode.SelectedIndex==0&&ear.Bank.Count==0){EndAudio();state.Text="Select Teach voice to add a phrase";return;}
   try{
-   audio=new CancellationTokenSource();capture=new Capture();
+   audio=new CancellationTokenSource();capture=new Capture{Holding=()=>voice.Hold&&mode.SelectedIndex>=2};
    mic.Text=learn>=0?"Recording • "+Ear.Commands[learn/2]:"Listening • "+mode.Text;
    listen.Text="Mic off";
    capture.Start(Decode,x=>{if(x<0){EndAudio();state.Text="Audio device disconnected";}else voice.Level=x;});
@@ -103,47 +109,36 @@ partial class App{
   if(gate.Stopped||capture==null)return;
   var t=audio.Token;var ticket=gate.Ticket;
   try{
-   var frames=Ear.Encode(pcm);
-   if(learn>=0){ear.Learn(vault,learn,frames);EndAudio();state.Text="Voice phrase saved";return;}
-   string s=ear.Match(frames);
-   if(s==""&&mode.SelectedIndex>=2)s=baseline.Match(frames);
-   if(s=="stop"||(s=="lock privacy"&&mode.SelectedIndex==0)){Act(s);return;}
-   if(decoding)return;
    bool direct=voice.Pushing||voice.Hold||DateTime.UtcNow<awake;
-   if(s==""&&direct&&mode.SelectedIndex>=2)s=mixedPhrases.Match(Ear.SpeechFrames(pcm));
-   string alternate=null;
-   if(mode.SelectedIndex>=2&&s==""){
-    decoding=true;var lang=new[]{"te","en","auto"}[mode.SelectedIndex-2];state.Text="Recognizing locally";
-    try{
-     var clip=Whisper.LevelSpeech(pcm);
-     s=await Task.Run(()=>whisper.Read(clip,lang,t),t);
-     if(!t.IsCancellationRequested&&direct&&lang=="auto"&&Whisper.RetryLanguage(s)){
-      state.Text="Checking another language locally";
-      var other=s.Any(c=>c>='అ'&&c<='౿')?"en":"te";
-      try{alternate=await Task.Run(()=>whisper.Read(clip,other,t),t);}
-      catch(IOException){}catch(TimeoutException){}
-     }
-    }finally{decoding=false;}
+   string s;
+   bool natural=mode.SelectedIndex==4;
+   if(mode.SelectedIndex==0){
+    var frames=Ear.Encode(pcm);
+    if(learn>=0){ear.Learn(vault,learn,frames);EndAudio();state.Text="Voice phrase saved";return;}
+    s=ear.Match(frames);
+   }else{
+    if(decoding)return;
+    decoding=true;
+    var lang=new[]{"te","en","mixed"}[mode.SelectedIndex-2];
+    state.Text="Transcribing on this PC…";
+    try{s=await Task.Run(()=>whisper.Read(Whisper.LevelSpeech(pcm),lang,t),t);}
+    finally{decoding=false;}
    }
    if(ticket.IsCancellationRequested||t.IsCancellationRequested||gate.Stopped)return;
-   if(!string.IsNullOrWhiteSpace(alternate)&&alternate!=s){
-    string value;var alt=Planner.Parse(alternate,out value);
-    if(alt==Job.Stop||alt==Job.Lock){Act(alternate);return;}
-    if(!busy){
-     awake=DateTime.MinValue;
-     if(cmd.TextLength==0)cmd.Text=Conversation.Clean(Whisper.RetryLanguage(alternate)&&s!=""?s:alternate);
-     output.Text="Auto: "+s+"\r\nAlternative: "+alternate+"\r\nReview the input before Ask or Run.";
-     state.Text="Two readings • no action taken";
-     if(mini)Toggle();
-    }
-    return;
-   }
    if(string.IsNullOrWhiteSpace(s)){state.Text="No clear speech • try again";return;}
    s=Planner.Normalize(s);
-   if(s=="hey naika"){awake=DateTime.UtcNow.AddSeconds(9);voice.Silence();state.Text="Listening for command";return;}
+   if(s.Equals("hey naika",StringComparison.OrdinalIgnoreCase)){awake=DateTime.UtcNow.AddSeconds(9);voice.Silence();state.Text="Listening for command";return;}
    string d;Job j=Planner.Parse(s,out d);
    if(j==Job.Stop||j==Job.Lock||direct||s.StartsWith("hey naika ")){
     awake=DateTime.MinValue;
+    if(natural&&j!=Job.Stop&&j!=Job.Lock){
+     if(busy){state.Text="Finish current request first";return;}
+     var heard=Conversation.Clean(s);
+     mic.Text="Heard • "+heard;
+     if(cmd.TextLength==0||cmd.Text==lastHeard)cmd.Text=heard;
+     lastHeard=heard;
+     Act(Whisper.Route(s,voiceActions.Checked));return;
+    }
     if(j==Job.Unknown&&!Agent.Multi(s)&&Conversation.Answer(s)==null&&!Conversation.Question(s)){
      if(!busy){
       if(cmd.TextLength==0)cmd.Text=Conversation.Clean(s);

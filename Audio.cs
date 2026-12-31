@@ -25,6 +25,7 @@ sealed class Capture : IDisposable {
  readonly Queue<short[]> lead=new Queue<short[]>();
  int quiet;double floor=100;
  static void Require(int code){if(code!=0)throw new InvalidOperationException("Audio input error "+code);}
+ public Func<bool> Holding=()=>false;
  public void Start(Action<short[]> phrase,Action<int> meter){
   var format=new Format{tag=1,channels=1,rate=16000,bytes=32000,align=2,bits=16};
   Require(waveInOpen(out device,uint.MaxValue,ref format,IntPtr.Zero,IntPtr.Zero,0));
@@ -50,7 +51,7 @@ sealed class Capture : IDisposable {
     }
     else if(samples.Count==0){floor=.96*floor+.04*rms;lead.Enqueue(block);if(lead.Count>4)lead.Dequeue();continue;}else quiet++;
     samples.AddRange(block);
-    if(quiet>=15||samples.Count>=150400){
+    if((quiet>=21&&!Holding())||samples.Count>=368000){
      var clip=samples.Take(samples.Count-Math.Max(0,quiet-2)*640).ToArray();samples.Clear();quiet=0;
      if(clip.Length>=2560)phrase(clip);
     }
@@ -114,56 +115,6 @@ class Ear {
    foreach(var f in frames)foreach(var n in f)w.Write((float)n);
    v.Write("phrase"+slot,Convert.ToBase64String(buf.ToArray()));Bank[slot]=frames;
   }
- }
- public static double[][] SpeechFrames(short[] pcm){
-  // Drop non-speech frames before aligning short phrases. Smooth within 45 ms.
-  var raw=Encode(pcm);var active=new List<double[]>();
-  for(int i=0;i<raw.Length;i++){
-   double power=0;
-   for(int j=i*240;j<i*240+400;j++)power+=pcm[j]*(double)pcm[j];
-   if(power<400*65*65)continue;
-   active.Add(raw[i]);
-  }
-  var result=new List<double[]>();
-  for(int i=0;i<active.Count;i++){
-   var v=new double[20];
-   for(int j=Math.Max(0,i-1);j<=Math.Min(active.Count-1,i+1);j++)
-    for(int k=0;k<v.Length;k++)v[k]+=active[j][k];
-   var norm=Math.Sqrt(v.Sum(x=>x*x));
-   if(norm>0.1)result.Add(v.Select(x=>x/norm).ToArray());
-  }
-  return result.ToArray();
- }
- public static Ear MixedPhrases(){
-  var result=new Ear();
-  string[] labels={"notepad","calculator","time","scroll"};
-  string[] actions={"open notepad","open calculator","time","scroll down"};
-  for(int j=0;j<labels.Length;j++){
-   using(var stream=typeof(Ear).Assembly.GetManifestResourceStream("mixed-"+labels[j]+".pcm")){
-    if(stream==null)continue;
-    using(var reader=new BinaryReader(stream)){
-     byte[] b=reader.ReadBytes((int)stream.Length);
-     var pcm=new short[b.Length/2];Buffer.BlockCopy(b,0,pcm,0,b.Length);
-     result.Bank[2*Array.IndexOf(Commands,actions[j])]=SpeechFrames(pcm);
-    }
-   }
-  }
-  return result;
- }
- public static Ear BuiltIn(){
-  var result=new Ear();
-  for(int i=2;i<=5;i++){
-   var file=(i%2==0?"te":"en")+"-"+Commands[i/2]+".pcm";
-   using(var stream=typeof(Ear).Assembly.GetManifestResourceStream(file)){
-    if(stream==null)continue;
-    using(var reader=new BinaryReader(stream)){
-     var bytes=reader.ReadBytes((int)stream.Length);
-     var samples=new short[bytes.Length/2];Buffer.BlockCopy(bytes,0,samples,0,bytes.Length);
-     result.Bank[i]=Encode(samples);
-    }
-   }
-  }
-  return result;
  }
  public void Load(Vault v){
   Bank.Clear();

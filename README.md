@@ -4,24 +4,28 @@ Use the latest release asset from https://github.com/Cyptoboy777/naika/releases.
 
 Unsigned. Verify Get-FileHash .\NAIKA.exe -Algorithm SHA256 against the same release. No separate Python or Node installation. Requires Windows 11 x64, .NET Framework 4.8 and an AVX2 CPU. Do not disable Windows security to run it.
 
-## 1.1.1
+## 1.2.0 • Natural Telugu + English
+
+Hold to talk for one request up to 23 seconds. Natural mode uses Whisper large-v3-turbo Q5 locally with a Telugu language prior. It does not consult personal phrases or synthetic audio. For English-only speech use Whisper English. The embedded model adds about 574 MB and uses CPU, so initial extraction and transcription take time. Keep speaking until you finish and release the button. Press F8 for an immediate stop, since voice stop is unavailable during decoding.
+
+The transcript appears in the input field when it is free. Check it before approving a provider request. Use Ask after correcting text. Basic local greetings and time work offline. General answers require a selected model and your approval. Speak uses installed Windows voices. Turn on Voice actions to allow spoken commands in Natural mode. Control permissions still apply.
 
 Use “VS Code open cheyyi” as a standalone command. Confirm the executable path to open a new window. This does not run terminal commands. Telugu OCR recognizes selected waiting, error and sensitive screen markers when Windows OCR provides the text. Stable windows are checked less often. Temporary errors are re-read twice without repeating clicks.
 
-In Mixed Auto an unclear direct utterance gets one extra local Whisper pass in Telugu or English. If an alternative appears, review the input before Ask or Run. Stop and privacy lock remain immediate. The extra pass can increase latency. No recording leaves the device.
+
 
 ## 1.1 interaction
 
 Read the scrollable reply above the microphone in full or Mini mode. Try “hello”, “nee peru enti”, “date cheppu”, or “ఇప్పుడు టైం ఎంత చెప్పు”. Local replies need no key. Use Ask for free-form questions. For example, type “AI అంటే ఏమిటి?” and select Ask. Other answers require a running local model or a configured provider and approval. Answers stay in the text panel. Use Run for supported commands, including “open settings” and “open file explorer”. Re-enable control once for the expanded launch permission. A launch request does not verify the destination.
 
-Mixed Auto buffers up to 160 ms before speech and boosts quiet clips before Whisper. Hold to talk for one short request. Review unclear transcripts before choosing Ask or Run. Personal and synthetic phrase matching still precede transcription. Neither synthetic checks nor the text tests measure accuracy on your microphone. Press F8 to stop.
+
 
 ## First session
 
 1. Start the EXE. Check F8 registered. Choose Allow control for the listed tools. Lock privacy revokes this setting.
 2. Try typing "note Buy tea then save note". Load latest verifies what was saved. Notes are encrypted in the profile. STOP or F8 invalidates the current task. Resume requires confirmation.
-3. Select Whisper • తెలుగు or Whisper • English at the bottom. Press and hold the talk button and speak a short command, then release. Mic on enables continuous listening. Say Hey Naika followed by a command. Auto language detection can be unreliable on short utterances. If necessary choose Privacy and review desktop microphone access yourself.
-4. Teach voice can map one short utterance per language to a fixed action. Select Stop and record ఆపు. For continuous personal phrases record Hey Naika separately. Features are stored locally. Use F8 when recognition is uncertain. Stop during Whisper decoding can miss speech unless a trained stop template matches. Synthesized replies depend on installed Windows voices, with English status text.
+3. Choose Natural • తెలుగు + EN and hold to talk, or use Mic on and start with Hey Naika. Test recognition with your own microphone.
+4. Optional Teach voice is isolated to Personal phrases mode. The other speech modes do not use your voice templates.
 5. Choose a model in Plan + Ask. Ollama expects a local service on port 11434. llama.cpp expects port 8080. For Gemini, Groq, NVIDIA, OpenRouter, Cerebras or OpenAI, enter the API key in the masked box and click Save key. Verify the editable model ID with your provider. Use "do open the calculator and add seven and five" or "do కాలిక్యులేటర్ తెరిచి ఏడు ఐదు కలుపు". Read the outgoing request and the proposed actions. Approve only expected steps. No model call occurs without a prompt. Provider terms, rates and availability vary.
 
 ## Live window and input tools
@@ -45,7 +49,7 @@ Use voice with the target active, or refocus it during the countdown after typin
 
 ## Telugu-English commands
 
-Use push to talk in Mixed Auto. Examples include "notepad open cheyyi", "time చెప్పు", "next tab కి వెళ్ళు" and "calculator open cheyyi tarvatha time cheppu". Typed commands share the parser. Speech segments are limited to about nine seconds. Whisper transcription can fail even on short phrases. The release includes four mixed synthetic reference phrases for push-to-talk and the active wake window. Reference voices and test voices use different speeds with the same synthesizer. The report distinguishes raw Whisper output from template matches. No general conversational accuracy claim is implied.
+Try “ఈ project ఎలా improve చేయాలి?” or enable Voice actions for “Notepad open cheyyi”. Recognition and code switching are imperfect.
 
 Local vision checks the approved foreground window for waiting, protected and error states. It uses Windows OCR, with a fallback to visible accessibility labels if OCR is unavailable or empty. It does not understand every image or app. Use public test content and an installed Windows OCR language. If a window does not expose text, stop and switch off Local vision. The planner receives no raw OCR text. Actions happen in the current user session. Watch approval is temporary.
 
@@ -71,6 +75,6 @@ Voice or text → local parser or selected model → validated list of up to eig
 
 ## Build and test
 
-On a Windows development machine with Git, CMake and Visual Studio C++ tools run ./native/build.ps1 then ./build.ps1 in PowerShell. The native build fetches source at a fixed revision and checks the model hash. The managed build alone without native files omits Whisper. Release automation requires the packaged speech tests. Native test audio is the upstream public speech sample. For a native test build provide the voices directory generated by the speech job in .github/workflows/windows.yml. eSpeak NG generates English and Telugu stop and time clips at 135 and 145 words per minute. The release also includes short synthetic stop and time references for local phrase matching in Whisper modes. Their test uses a second speech rate. This covers the same synthetic speaker, not your voice. Teach your own phrases if needed. Whisper transcripts are reported independently. A successful template check does not certify Whisper accuracy. The Desktop fixture lines in report.txt document which actions were observed on a disposable hosted window.
+Run native/build.ps1, prepare voices with qa/speech.py as in the Windows workflow, then run build.ps1. The test set uses four cropped 16 kHz conversational clips from Sarvam AI Indic DiarBench (https://huggingface.co/datasets/sarvamai/indic-diarbench, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/). No clips are embedded. The report compares normalized word sequences after stripping parenthetical glosses. Transliteration and spelling differences count as errors. The small sample does not estimate accuracy on your microphone.
 
 See the matching release report for synthetic audio and real app checks. Physical microphone, live provider, clean install and sustained performance remain unverified. External controls depend on app version, language, accessibility support, window state and Windows foreground restrictions. Chrome and Edge paths must be under Program Files. No arbitrary website DOM interaction, unrestricted pointer control, vision model, full desktop autonomy, automatic replanning or free-form terminal access. See SECURITY.md.
