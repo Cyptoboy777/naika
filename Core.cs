@@ -19,10 +19,10 @@ class Planner {
  };
  public static Job Parse(string input,out string data){
   data=""; string s=input.Trim().TrimEnd('.','!','?').ToLowerInvariant();
-  if(s.StartsWith("hey naika "))s=s.Substring(10).Trim();
+  if(s.StartsWith("hey naika ")){input=input.Trim().Substring(10).Trim();s=s.Substring(10).Trim();}
   Job j;if(Words.TryGetValue(s,out j))return j;
   foreach(string p in new[]{"ask ","search ","note "})if(s.StartsWith(p)){
-   data=input.Trim().Substring((input.Trim().StartsWith("hey naika ",StringComparison.OrdinalIgnoreCase)?10:0)+p.Length).Trim();
+   data=input.Trim().Substring(p.Length).Trim();
    return p=="ask "?Job.Ask:p=="search "?Job.Search:Job.Note;
   }
   return Job.Unknown;
@@ -58,6 +58,8 @@ class Gate {
  }
 }
 class Vault {
+ [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,SetLastError=true)]
+ static extern bool MoveFileEx(string src,string dst,int flags);
  public readonly string Root;
  public Vault(string root){Root=root;Directory.CreateDirectory(root);Check(root);}
  public static void Check(string p){if((File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)throw new UnauthorizedAccessException();}
@@ -73,7 +75,7 @@ class Vault {
   var p=PathFor(key);var tmp=p+Guid.NewGuid().ToString("N");
   var b=ProtectedData.Protect(Encoding.UTF8.GetBytes(s),null,DataProtectionScope.CurrentUser);
   using(var f=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write))f.Write(b,0,b.Length);
-  if(File.Exists(p)){Check(p);File.Replace(tmp,p,null);}else File.Move(tmp,p);
+  if(File.Exists(p)){Check(p);if(!MoveFileEx(tmp,p,9))throw new IOException();}else File.Move(tmp,p);
  }
  public void Erase(string key){File.Delete(PathFor(key));}
  public void SaveNote(string s){
@@ -111,4 +113,6 @@ class Router {
   }
  }
 }
+
+
 

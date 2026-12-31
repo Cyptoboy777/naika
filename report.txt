@@ -1,0 +1,34 @@
+PASS stop
+PASS naika stop
+PASS ఆపు
+PASS ఆగు
+PASS pause
+PASS cancel everything
+PASS wake text
+PASS note text
+PASS injection denied
+PASS control off
+PASS expired search
+PASS no upload consent
+PASS unknown action
+PASS stop
+PASS stale ticket after resume
+PASS no replay
+PASS traversal
+PASS DPAPI roundtrip
+PASS vault replace
+PASS verified note
+PASS sensitive text filter
+PASS privacy revoke
+PASS mock HTTP 429 recovery
+PASS pending HTTP cancelled
+F8 registration available: True
+English recognizers: 1
+Form construction + offscreen drawing ms: 51
+PASS window created
+PASS startup with F8 message loop
+PASS UI to encrypted note
+PASS UI stopped
+Synthetic audio unavailable: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED))
+Test process working set MiB: 63
+Test process CPU ms: 546.875
