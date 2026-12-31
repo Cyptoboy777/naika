@@ -27,6 +27,15 @@ jobs:
               done
             done
           done
+          for app in notepad calculator time scroll; do
+            first="$app"; last='ఓపెన్ చెయ్యి'
+            if [[ $app == time ]]; then last='చెప్పు'; fi
+            if [[ $app == scroll ]]; then first="scroll down"; last='చెయ్యి'; fi
+            espeak-ng -v en-us -s 148 -w left.wav "$first"
+            espeak-ng -v te -s 155 -w right.wav "$last"
+            sox left.wav left-trim.wav reverse silence 1 0.01 0.3% reverse
+            sox left-trim.wav right.wav -r 16000 -c 1 -b 16 -e signed-integer -L -t raw "voices/mix-$app.pcm"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-voices

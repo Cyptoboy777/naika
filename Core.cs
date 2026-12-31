@@ -23,7 +23,7 @@ class Planner {
   return s.Trim();
  }
  public static Job Parse(string input,out string data){
-  input=Normalize(input);data=""; string s=input.Trim().TrimEnd('.','!','?',',','।').ToLowerInvariant();
+  input=Mixed.Canonical(Normalize(input));data=""; string s=input.Trim().TrimEnd('.','!','?',',','।').ToLowerInvariant();
   if(s.StartsWith("hey naika ")){input=input.Trim().Substring(10).Trim();s=s.Substring(10).Trim();}
   if(Regex.IsMatch(s,@"^(move|click|drag|write|key) ")){data=input.Trim();return Job.Input;}
   Job j;if(Words.TryGetValue(s,out j)){if(j==Job.Window)data=s=="తర్వాతి ట్యాబ్"?"next tab":s=="స్క్రోల్ డౌన్"?"scroll down":s=="బ్రౌజర్ తెరువు"?"open browser":s;return j;}

@@ -14,9 +14,9 @@ try {
  cmake --build out --config Release --target ears --parallel 4
  if($LASTEXITCODE){throw 'Native build failed'}
  if(!(Test-Path voice.bin)){
-  curl.exe -fL --connect-timeout 12 --max-time 90 --retry 2 --retry-max-time 200 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin?download=true' -o voice.bin
+  curl.exe -fL --connect-timeout 12 --max-time 90 --retry 2 --retry-max-time 200 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin?download=true' -o voice.bin
  }
- if((Get-FileHash voice.bin).Hash -ne '422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898'){throw 'Model checksum mismatch'}
+ if((Get-FileHash voice.bin).Hash -ne 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb'){throw 'Model checksum mismatch'}
  Copy-Item out/Release/ears.exe . -Force
  $proc=Start-Process -FilePath "$PWD/ears.exe" -ArgumentList 'en' -RedirectStandardInput 'upstream/samples/jfk.wav' -RedirectStandardOutput test-output.txt -PassThru
  if(-not $proc.WaitForExit(45000)){$proc.Kill();throw 'Native speech probe timed out'}

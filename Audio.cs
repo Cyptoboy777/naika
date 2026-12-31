@@ -46,7 +46,7 @@ sealed class Capture : IDisposable {
     if(rms>Math.Max(210,2.7*floor))quiet=0;
     else if(samples.Count==0){floor=.96*floor+.04*rms;continue;}else quiet++;
     samples.AddRange(block);
-    if(quiet>=9||samples.Count>=64000){
+    if(quiet>=15||samples.Count>=150400){
      var clip=samples.Take(samples.Count-quiet*640).ToArray();samples.Clear();quiet=0;
      if(clip.Length>=2560)phrase(clip);
     }

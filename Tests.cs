@@ -48,6 +48,11 @@ class Tests {
    Check(!Recovery.Repeatable(Agent.Local("type Hello")[0]),"typing never replayed");
    Check(!Recovery.Repeatable(Agent.Local("next tab")[0]),"tab advance never replayed");
    Deny(()=>new Hands().Interact(null,Gesture.Parse("move 25 30"),recoveryGate,recoveryGate.Ticket),"input requires watch");
+   Check(Agent.Local("please notepad open cheyyi tarvatha calculator open chaiye")[1].Kind==Job.Calculator,"Roman Telugu chain");
+   Check(Agent.Local("నోట్ ప్యాడ్ ఓపెన్ చెయ్యి తర్వాత scroll కిందకి చేయి")[1].Value=="scroll down","mixed Telugu script chain");
+   Check(Agent.Local("next tab కి వెళ్ళు")[0].Value=="next tab","mixed tab request");
+   Check(Agent.Local("time cheppu")[0].Kind==Job.Time,"mixed time request");
+   Check(Agent.Local("type Please notepad open cheyyi")[0].Value=="Please notepad open cheyyi","dictation preserved");
    Check(Agent.Local("open calculator then press 7+5=").Length==2,"local plan");
    Check(Agent.Local("హే నైకా కాలిక్యులేటర్ తెరువు తర్వాత సమయం").Length==2,"Telugu plan");
    Check(Agent.Parse("[\"switch browser\",\"next tab\"]")[1].Kind==Job.Window,"browser plan");
@@ -68,6 +73,14 @@ class Tests {
      var bytes=File.ReadAllBytes("native/upstream/samples/jfk.wav");
      short[] clip=new short[bytes.Length/2];Buffer.BlockCopy(bytes,0,clip,0,clip.Length*2);
      Check(w.Read(clip,"en",CancellationToken.None).Contains("country"),"packaged Whisper English audio");
+     foreach(string name in new[]{"notepad","calculator","time","scroll"}){
+      byte[] mixed=File.ReadAllBytes("voices/mix-"+name+".pcm");short[] speech=new short[mixed.Length/2];Buffer.BlockCopy(mixed,0,speech,0,mixed.Length);
+      foreach(string language in new[]{"auto","te"}){
+       string phrase=w.Read(speech,language,CancellationToken.None),payload;
+       var classified=Planner.Parse(phrase,out payload);
+       lines.Add("Mix "+language+" "+name+" => ["+phrase+"] "+classified+" "+payload);
+      }
+     }
      foreach(string lang in new[]{"te","en"}){
       var trained=new Ear();
       Func<string,int,short[]> audio=(word,speed)=>{
@@ -146,6 +159,7 @@ class Tests {
     }
    }catch(Exception e){lines.Add("Synthetic audio unavailable: "+e.GetBaseException().Message);}
    TraceStep("Desktop fixture");DesktopTest.Run(lines.Add);
+   TraceStep("Real apps");LiveTests.Run(lines.Add);
    lines.Add("Test process working set MiB: "+Environment.WorkingSet/1048576);
    lines.Add("Test process CPU ms: "+Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds);
    return 0;

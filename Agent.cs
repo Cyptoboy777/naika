@@ -13,7 +13,7 @@ class Step {
 }
 static class Agent {
  public const string Instruction="Convert this user's English, Telugu or mixed desktop request to a JSON array of 1 to 8 command strings. No markdown. Valid commands: open notepad, switch notepad, type TEXT (literal user-provided single line text in an empty Notepad tab), open calculator, switch calculator, press 7+5= (digits and +-*/= only), switch browser, open browser, next tab, previous tab, scroll up, scroll down, maximize, minimize, restore window, note TEXT, save note, check screen, time, open folder. For an explicitly watched window you can also request move X Y, click X Y, drag X Y X Y (coordinates as integer percentages 1-99 only if explicitly given by user), key ctrl+a, key ctrl+tab, key pagedown, write TEXT (Notepad only). Never guess coordinates. Switch target before window commands if needed. No other tools. No sending, secrets or web submission. Never invent user content. Return [] if impossible.";
- static readonly string split=@"\s+(?:and then|then|తర్వాత|తరువాత)\s+";
+ static readonly string split=@"\s+(?:and then|then|తర్వాత|తరువాత|tarvata|taruvatha|tharvatha|tarvatha|తర్వాతగా)\s+";
  public static bool Multi(string s){return Regex.IsMatch(s,split,RegexOptions.IgnoreCase);}
  public static Step[] Local(string s){return Validate(Regex.Split(s.Trim(),split,RegexOptions.IgnoreCase));}
  public static Step[] Parse(string raw){

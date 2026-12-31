@@ -65,7 +65,7 @@ partial class Hands{
   return p;
  }
  static bool Editor(AutomationElement el){
-  return (el.Current.ControlType==ControlType.Edit||el.Current.ControlType==ControlType.Document)&&Regex.IsMatch(el.Current.ClassName,@"^(?:WindowsForms\d+\.)?RichEdit",RegexOptions.IgnoreCase);
+  return (el.Current.ControlType==ControlType.Edit||el.Current.ControlType==ControlType.Document)&&(el.Current.ClassName=="Edit"||Regex.IsMatch(el.Current.ClassName,@"^(?:WindowsForms\d+\.)?RichEdit",RegexOptions.IgnoreCase));
  }
  static void CheckArea(View v,Point p){
   var el=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));

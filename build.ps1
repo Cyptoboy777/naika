@@ -4,7 +4,7 @@ $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 $speech=(Get-ChildItem "$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL\System.Speech" -Filter System.Speech.dll -Recurse | Select-Object -First 1).FullName
 $resources=@("/resource:THIRD-PARTY.txt,THIRD-PARTY.txt")
 if(Test-Path native/voice.bin){
- if((Get-FileHash native/voice.bin).Hash -ne '422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898'){throw 'Model integrity'}
+ if((Get-FileHash native/voice.bin).Hash -ne 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb'){throw 'Model integrity'}
  foreach($lang in 'te','en'){
   foreach($word in 'stop','time'){
    $resources+="/resource:voices/$lang-$word-135.pcm,$lang-$word.pcm"
@@ -15,7 +15,7 @@ if(Test-Path native/voice.bin){
 & "$fx\csc.exe" @resources /nologo /codepage:65001 /platform:x64 /optimize+ /target:winexe /out:NAIKA.exe /r:System.Security.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/r:$speech" "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" *.cs
 if($LASTEXITCODE){throw 'Compilation failed'}
 $p=Start-Process -FilePath "$PWD\NAIKA.exe" -ArgumentList '--test' -PassThru
-if(-not $p.WaitForExit(125000)){
+if(-not $p.WaitForExit(210000)){
  $p.Kill()
  if(Test-Path progress.txt){Get-Content progress.txt}
  throw 'Packaged self-test timeout'
