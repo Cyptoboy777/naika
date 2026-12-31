@@ -18,9 +18,12 @@ class Fake:HttpMessageHandler {
  }
 }
 class Tests {
- static List<string> lines=new List<string>();
+ class Journal:List<string>{
+ public new void Add(string s){TraceStep(s);base.Add(s);}
+}
+ static Journal lines=new Journal();
  static void TraceStep(string name){if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true")File.AppendAllText("progress.txt",name+Environment.NewLine);}
- static void Check(bool ok,string name){TraceStep(name);if(!ok)throw new Exception(name);lines.Add("PASS "+name);}
+ static void Check(bool ok,string name){if(!ok)throw new Exception(name);lines.Add("PASS "+name);}
  static void Deny(Action a,string name){try{a();}catch(UnauthorizedAccessException){Check(true,name);return;}catch(OperationCanceledException){Check(true,name);return;}throw new Exception(name);}
  public static int Run(){
   string root=Path.Combine(Path.GetTempPath(),"naika"+Guid.NewGuid().ToString("N"));
@@ -73,6 +76,7 @@ class Tests {
    Check(ear.Match(Ear.Encode(tone(470)))=="stop","encrypted template roundtrip");
    Check(ear.Match(Ear.Encode(tone(3000)))=="","different synthetic tone rejected");
    lines.Add("WinMM input devices: "+Capture.waveInGetNumDevs());
+   TraceStep("Real apps");LiveTests.Run(lines.Add);
    if(Whisper.Available){
     using(var w=new Whisper()){
      var bytes=File.ReadAllBytes("native/upstream/samples/jfk.wav");
@@ -164,7 +168,7 @@ class Tests {
     }
    }catch(Exception e){lines.Add("Synthetic audio unavailable: "+e.GetBaseException().Message);}
    TraceStep("Desktop fixture");DesktopTest.Run(lines.Add);
-   TraceStep("Real apps");LiveTests.Run(lines.Add);
+
    lines.Add("Test process working set MiB: "+Environment.WorkingSet/1048576);
    lines.Add("Test process CPU ms: "+Process.GetCurrentProcess().TotalProcessorTime.TotalMilliseconds);
    return 0;

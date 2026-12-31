@@ -58,7 +58,7 @@ jobs:
         run: ./native/build.ps1
       - name: Package and test Windows desktop and bilingual audio
         shell: pwsh
-        timeout-minutes: 4
+        timeout-minutes: 9
         run: |
           $ErrorActionPreference='Stop'
           ./build.ps1

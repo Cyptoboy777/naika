@@ -21,6 +21,7 @@ int main(int argc,char** argv){
  p.language=argv[1];p.translate=false;p.no_context=true;p.no_timestamps=true;
  p.n_threads=4;p.print_progress=false;p.print_realtime=false;p.print_timestamps=false;
  p.single_segment=true;p.temperature_inc=0;
+ if(pcm.size()<128000)p.audio_ctx=512;
  int result=whisper_full(ctx,p,pcm.data(),(int)pcm.size());
  if(!result)for(int i=0;i<whisper_full_n_segments(ctx);i++){
   if(whisper_full_get_segment_no_speech_prob(ctx,i)<0.65f)fputs(whisper_full_get_segment_text(ctx,i),stdout);

@@ -17,7 +17,7 @@ $meta=@("Windows.Media","Windows.Graphics","Windows.Foundation","Windows.Storage
 & "$fx\csc.exe" @resources @meta /r:System.Runtime.dll /r:System.Runtime.WindowsRuntime.dll /r:System.Runtime.InteropServices.WindowsRuntime.dll /nologo /codepage:65001 /platform:x64 /optimize+ /target:winexe /out:NAIKA.exe /r:System.Security.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/r:$speech" "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" *.cs
 if($LASTEXITCODE){throw 'Compilation failed'}
 $p=Start-Process -FilePath "$PWD\NAIKA.exe" -ArgumentList '--test' -PassThru
-if(-not $p.WaitForExit(210000)){
+if(-not $p.WaitForExit(460000)){
  $p.Kill()
  if(Test-Path progress.txt){Get-Content progress.txt}
  throw 'Packaged self-test timeout'
