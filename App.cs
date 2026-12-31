@@ -35,9 +35,9 @@ partial class App:Form {
  }
  bool Yes(string s){return MessageBox.Show(this,s,"NAIKA   /   Permission",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;}
  public App(Vault v){
-  vault=v;Text="NAIKA    /    Windows • 1.1.1";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
+  vault=v;Text="NAIKA    /    Windows • 1.3.0";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
   ClientSize=new Size(760,685);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;AutoScroll=true;
-  Add(new Label(),"N A I K A     /     1.1",22,12,190,32).ForeColor=mint;
+  Add(new Label(),"N A I K A     /     1.3",22,12,190,32).ForeColor=mint;
   Btn("Mini",219,11,65,Toggle);
   Btn("STOP   F8",293,11,115,StopNow).BackColor=Color.FromArgb(193,46,70);
   state=Add(new Label(),"Starting",22,49,390,30);state.ForeColor=mint;
@@ -62,7 +62,9 @@ partial class App:Form {
   Add(new Label(),"NAIKA   /   REPLY",22,78,210,25);
   Btn("Ask",320,388,88,()=>{var question=cmd.Text.Trim();if(question.Length>0){cmd.Clear();Act("ask "+question);}});
   Add(new Label(),"Ask for answers   •   Run for commands",22,390,295,30);
-  Add(new Label(),"Hold to talk or say “Hey Naika”.\r\nUse “do” for an AI plan. Review each step.\r\nF8 stops active tasks.",22,438,380,86);
+  Btn("Agent workspace",22,440,185,()=>OpenAgent(cmd.Text)).BackColor=Color.FromArgb(24,98,90);
+  Btn("My AI Drive",216,440,192,OpenDrive);
+  Add(new Label(),"Enter a goal above or say “agent” + your task.",22,484,386,42);
   sound=Add(new CheckBox{Checked=true},"Speak",22,545,94,31);rate=Add(new NumericUpDown{Minimum=-6,Maximum=6},"0",174,548,60,28);
   Add(new Label(),"Rate",128,545,46,30);Btn("Clear data",265,544,143,ClearData);
   stats=Add(new Label(),"",22,582,384,27);
@@ -92,7 +94,7 @@ partial class App:Form {
   var startup=gate.Ticket;
   Shown+=(o,e)=>{tray.Visible=ShowInTaskbar;clock.Start();Brake.Watch(StopNow,ok=>Post(()=>{armed=ok;if(ok&&!stoppedByUser&&startup==gate.Ticket){gate.Resume();state.Text="Ready";}else if(ok){state.Text="Stopped";}else state.Text="F8 unavailable • close conflict and restart";}));};
   FormClosing+=(o,e)=>{
-   clock.Stop();gate.Stop(false);watchGeneration++;hands.Watched=null;
+   clock.Stop();gate.Stop(false);StopAgent();watchGeneration++;hands.Watched=null;
    voice.Silence();if(Live)EndAudio();whisper.Dispose();
    if(tray.Visible)tray.Visible=false;
   };
@@ -123,7 +125,7 @@ partial class App:Form {
   voice.Pushing=false;voice.Off();listen.Text="Mic on";mic.Text="Microphone off";listen.Tag=null;
  }
  void StopNow(){
-  stoppedByUser=true;
+  stoppedByUser=true;StopAgent();
   gate.Stop(false);voice.Silence();
   Post(()=>{if(gate.Stopped){DropWatch();Mic(false);output.Clear();state.Text="Stopped • click Resume to allow new work";}});
  }
@@ -138,10 +140,16 @@ partial class App:Form {
  internal bool ReadyForTest {get{return armed&&!gate.Stopped;}}
  internal void MuteForTest(){sound.Checked=false;}
  public async void Act(string input){
+  var request=Planner.Normalize(input).Trim();
+  if(request.StartsWith("hey naika ",StringComparison.OrdinalIgnoreCase))request=request.Substring(10).Trim();
+  if(request.Equals("agent",StringComparison.OrdinalIgnoreCase)||request.StartsWith("agent ",StringComparison.OrdinalIgnoreCase)){
+   OpenAgent(request.Substring(5).Trim());return;
+  }
   string data;Job j=Planner.Parse(input,out data);
   if(j==Job.Stop){StopNow();return;}if(j==Job.Lock){Lock();return;}
   if(j==Job.Resume){state.Text="Use the Resume button";return;}
   if(gate.Stopped||busy||string.IsNullOrWhiteSpace(input))return;
+  if(agentActive){state.Text="Finish the Agent task first";return;}
   if(j==Job.Unknown&&Conversation.Question(input)&&(!Agent.Multi(input)||input.TrimEnd().EndsWith("?"))){j=Job.Ask;data=Conversation.Clean(input);}
   output.Text="Working…";
   busy=true;var t=gate.Ticket;voice.Silence();state.Text="Planning • "+j;

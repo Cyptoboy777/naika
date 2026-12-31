@@ -199,6 +199,15 @@ class Tests {
     watch.Restart();while(app.BusyForTest&&watch.ElapsedMilliseconds<2000){Application.DoEvents();Thread.Sleep(10);}
     Check(!app.BusyForTest&&v.Notes().Length==3,"UI multi-step note verified");
     app.Act("stop");Application.DoEvents();app.Act("save note");Check(!app.ReadyForTest&&v.Notes().Length==3,"UI stopped");
+    if(typeof(App).Assembly.GetManifestResourceNames().Contains("workspace.exe")){
+     TraceStep("Starting packaged Agent");
+     var evidence=new List<string>();
+     app.RunAgent("create file task.txt with Verified NAIKA 42",true,CancellationToken.None,line=>{
+      if(line.StartsWith("E2E ")){evidence.Add(line);lines.Add(line);}
+     });
+     foreach(var proof in new[]{"workspace GUI","file write and readback","approval rejection","browser form","web to file","screen capture","panic stop"})
+      Check(evidence.Contains("E2E "+proof),"Agent "+proof);
+    }
     TraceStep("Closing app");
     app.Hide();Application.DoEvents();app.Close();
     Check(app.IsDisposed,"window closed after stop");

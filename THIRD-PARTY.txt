@@ -48,3 +48,5 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+NAIKA Agent incorporates Python, Tk, Playwright, Chromium headless shell, PyInstaller, MSS, Pillow, PyAutoGUI and keyring. Package versions and project license information are listed in AGENT-NOTICES.txt. Ollama and Docker are separate installs.

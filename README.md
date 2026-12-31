@@ -4,6 +4,19 @@ Use the latest release asset from https://github.com/Cyptoboy777/naika/releases.
 
 Unsigned. Verify Get-FileHash .\NAIKA.exe -Algorithm SHA256 against the same release. No separate Python or Node installation. Requires Windows 11 x64, .NET Framework 4.8 and an AVX2 CPU. Do not disable Windows security to run it.
 
+## 1.3.0 • Agent workspace
+
+Download NAIKA.exe from the release. One Windows executable includes the classic interface, speech model and a PyInstaller workspace with headless Chromium. The first workspace launch extracts temporary files, so allow disk space. Project files live in %LOCALAPPDATA%/NAIKA/My_AI_Drive and are not deleted by Clear data. Agent settings and optional OS keyring entries are separate from classic settings.
+
+Choose Allow control. Enter a task and press Agent workspace, or press Run with the prefix "agent ". The Agent window supports one task at a time and sends answers back to NAIKA. Close the window to return to classic controls. F8 cancels the session. Pending network calls can take time to exit. Stop cannot undo external actions. Use My AI Drive to inspect files.
+
+- Try "create file ideas.txt with Hello from NAIKA" and "list files" without a model.
+- For "summarize file ideas.txt" or general plans, choose your local Ollama model in Agent Settings or configure cloud keys and compatible models there.
+- In cloud mode try "save page https://example.org/ as example.txt". This shortcut uses HTTPS and writes a new file without sending page text to a model. Safe mode asks before reads. Writes require approval.
+- In Settings, enable screen access only with sensitive windows closed. Never approve unknown code. Docker is required for code execution. Details are in [Agent guide](agent/README.md).
+
+The included speech implementation remains the stable 1.1.1 version. Personal recordings and synthetic phrase templates still participate. Human Telugu-English recognition has not been certified.
+
 ## 1.1.1
 
 Use “VS Code open cheyyi” as a standalone command. Confirm the executable path to open a new window. This does not run terminal commands. Telugu OCR recognizes selected waiting, error and sensitive screen markers when Windows OCR provides the text. Stable windows are checked less often. Temporary errors are re-read twice without repeating clicks.

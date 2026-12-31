@@ -3,6 +3,9 @@ Set-Location $PSScriptRoot
 $fx="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 $speech=(Get-ChildItem "$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL\System.Speech" -Filter System.Speech.dll -Recurse | Select-Object -First 1).FullName
 $resources=@("/resource:THIRD-PARTY.txt,THIRD-PARTY.txt")
+if(Test-Path agent/dist/PersonalAIAgent.exe){
+ $resources+="/resource:agent/dist/PersonalAIAgent.exe,workspace.exe"
+}
 if(Test-Path native/voice.bin){
  if((Get-FileHash native/voice.bin).Hash -ne 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb'){throw 'Model integrity'}
  foreach($lang in 'te','en'){
