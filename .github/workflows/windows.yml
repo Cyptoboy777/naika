@@ -15,10 +15,10 @@ jobs:
           persist-credentials: false
       - shell: pwsh
         run: |
-          if ((Get-FileHash NAIKA.exe).Hash -ne (Get-Content SHA256.txt).Split(' ')[0]) {throw 'Checked-in binary checksum mismatch'}
+          $ErrorActionPreference='Stop'
           ./native/build.ps1
           ./build.ps1
-          if ((Select-String -Path report.txt -Pattern '^PASS ').Count -lt 28) {throw 'Test count regression'}
+          if ((Select-String -Path report.txt -Pattern '^PASS ').Count -lt 46) {throw 'Test count regression'}
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
@@ -26,6 +26,7 @@ jobs:
             NAIKA.exe
             SHA256.txt
             report.txt
+            THIRD-PARTY.txt
   preview:
     needs: verify
     if: contains(github.event.head_commit.message, '[preview]')
@@ -42,5 +43,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           if ((Get-FileHash NAIKA.exe).Hash -ne (Get-Content SHA256.txt).Split(' ')[0]) {throw 'Hash mismatch'}
-          gh release create "v0.1.0-preview.$env:GITHUB_RUN_NUMBER" NAIKA.exe SHA256.txt report.txt --target $env:GITHUB_SHA --prerelease --title "NAIKA Windows x64 - unsigned preview" --notes "Limited English voice and fixed actions. Physical microphone, Telugu speech and full desktop automation are not validated. Read README and SECURITY before use."
+          gh release create "v0.2.0-preview.$env:GITHUB_RUN_NUMBER" NAIKA.exe SHA256.txt report.txt THIRD-PARTY.txt --target $env:GITHUB_SHA --prerelease --title "NAIKA Windows x64 - unsigned preview" --notes "Local Whisper, Telugu and English command parsing, model-assisted plans, limited Windows UI Automation. Physical microphone, Telugu accuracy and external apps need device testing. See README and SECURITY on dev/naika-windows."
 

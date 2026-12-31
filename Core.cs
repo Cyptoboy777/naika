@@ -10,17 +10,26 @@ using System.Security.Cryptography;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 
-enum Job { Unknown, Time, Help, Screen, Calculator, Notepad, Search, Note, Save, Folder, Ask, Stop, Resume, Lock }
+enum Job { Plan, Window, Type, CalcKey, Unknown, Time, Help, Screen, Calculator, Notepad, Search, Note, Save, Folder, Ask, Stop, Resume, Lock }
 class Planner {
  public static readonly Dictionary<string,Job> Words = new Dictionary<string,Job>{
+ {"తర్వాతి ట్యాబ్",Job.Window},{"స్క్రోల్ డౌన్",Job.Window},{"బ్రౌజర్ తెరువు",Job.Window},{"next tab",Job.Window},{"previous tab",Job.Window},{"scroll down",Job.Window},{"scroll up",Job.Window},{"maximize",Job.Window},{"minimize",Job.Window},{"restore window",Job.Window},{"switch notepad",Job.Window},{"switch browser",Job.Window},{"switch calculator",Job.Window},{"open browser",Job.Window},
  {"stop",Job.Stop},{"naika stop",Job.Stop},{"cancel everything",Job.Stop},{"pause",Job.Stop},{"ఆపు",Job.Stop},{"ఆగు",Job.Stop},{"lock privacy",Job.Lock},{"continue",Job.Resume},
  {"what time is it",Job.Time},{"time",Job.Time},{"టైమ్ చెప్పు",Job.Time},{"సమయం",Job.Time},{"help",Job.Help},{"screen",Job.Screen},{"check screen",Job.Screen},
  {"open calculator",Job.Calculator},{"calculator తెరువు",Job.Calculator},{"కాలిక్యులేటర్ తెరువు",Job.Calculator},{"open notepad",Job.Notepad},{"నోట్ ప్యాడ్ తెరువు",Job.Notepad},{"save note",Job.Save},{"open folder",Job.Folder},{"new note",Job.Note}
  };
+ public static string Normalize(string s){
+  s=Regex.Replace(s.Trim(),@"^(?:హే\s*(?:నైకా|నాయకా|నాయిక|నైక)|hey[ ,]+(?:naika|nika|nyka|naica|nike|nayaka))[, !.]*","hey naika ",RegexOptions.IgnoreCase);
+  return s.Trim();
+ }
  public static Job Parse(string input,out string data){
-  data=""; string s=input.Trim().TrimEnd('.','!','?').ToLowerInvariant();
+  input=Normalize(input);data=""; string s=input.Trim().TrimEnd('.','!','?',',','।').ToLowerInvariant();
   if(s.StartsWith("hey naika ")){input=input.Trim().Substring(10).Trim();s=s.Substring(10).Trim();}
-  Job j;if(Words.TryGetValue(s,out j))return j;
+  Job j;if(Words.TryGetValue(s,out j)){if(j==Job.Window)data=s=="తర్వాతి ట్యాబ్"?"next tab":s=="స్క్రోల్ డౌన్"?"scroll down":s=="బ్రౌజర్ తెరువు"?"open browser":s;return j;}
+  foreach(string p in new[]{"type ","press ","do ","చేయి "})if(s.StartsWith(p)){
+   data=input.Trim().Substring(p.Length).Trim();
+   return p=="type "?Job.Type:p=="press "?Job.CalcKey:Job.Plan;
+  }
   foreach(string p in new[]{"ask ","search ","note "})if(s.StartsWith(p)){
    data=input.Trim().Substring(p.Length).Trim();
    return p=="ask "?Job.Ask:p=="search "?Job.Search:Job.Note;
@@ -49,7 +58,7 @@ class Gate {
     case Job.Time:case Job.Help:break;
     case Job.Ask:if(grant<=DateTime.UtcNow)throw new UnauthorizedAccessException();break;
     case Job.Search:if(grant<=DateTime.UtcNow||!Control)throw new UnauthorizedAccessException();break;
-    case Job.Screen:case Job.Note:case Job.Save:case Job.Folder:case Job.Calculator:case Job.Notepad:
+    case Job.Window:case Job.Type:case Job.CalcKey:case Job.Screen:case Job.Note:case Job.Save:case Job.Folder:case Job.Calculator:case Job.Notepad:
      if(!Control)throw new UnauthorizedAccessException();break;
     default:throw new UnauthorizedAccessException();
    }
@@ -89,14 +98,14 @@ class Router {
  public static string[] Names={"Ollama","Gemini","Groq","NVIDIA","OpenRouter","Cerebras","OpenAI","llama.cpp"};
  public static string[] Models={"llama3.2:3b","gemini-2.5-flash","llama-3.3-70b-versatile","meta/llama-3.1-8b-instruct","openrouter/free","llama3.1-8b","gpt-4o-mini","local"};
  public static string[] Origins={"http://127.0.0.1:11434/v1","https://generativelanguage.googleapis.com/v1beta/openai","https://api.groq.com/openai/v1","https://integrate.api.nvidia.com/v1","https://openrouter.ai/api/v1","https://api.cerebras.ai/v1","https://api.openai.com/v1","http://127.0.0.1:8080/v1"};
- public static async Task<string> Ask(int i,string model,string key,string prompt,CancellationToken t,HttpMessageHandler handler){
+ public static async Task<string> Ask(int i,string model,string key,string prompt,CancellationToken t,HttpMessageHandler handler,bool plan=false){
   if(Planner.Sensitive(prompt)||!Regex.IsMatch(model,@"\A[\w.:/-]{1,100}\z"))throw new UnauthorizedAccessException();
   if(i>0&&i<7&&string.IsNullOrWhiteSpace(key))return "Missing API key";
   var json=new JavaScriptSerializer();
   using(var client=new HttpClient(handler)){
    client.Timeout=TimeSpan.FromSeconds(22);client.MaxResponseContentBufferSize=65536;
    if(i>0&&i<7)client.DefaultRequestHeaders.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key);
-   var body=json.Serialize(new {model=model,messages=new[]{new{role="user",content=prompt}},max_tokens=256,stream=false});
+   var body=json.Serialize(new {model=model,messages=plan?new[]{new{role="system",content=Agent.Instruction},new{role="user",content=prompt}}:new[]{new{role="user",content=prompt}},max_tokens=256,stream=false});
    for(int n=0;;n++){
     t.ThrowIfCancellationRequested();
     using(var res=await client.PostAsync(Origins[i]+"/chat/completions",new StringContent(body,Encoding.UTF8,"application/json"),t).ConfigureAwait(false)){

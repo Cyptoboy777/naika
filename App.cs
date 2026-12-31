@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Net.Http;
 
-class App:Form {
+partial class App:Form {
  [STAThread]static int Main(string[] args){
   Application.EnableVisualStyles();
   Application.SetCompatibleTextRenderingDefault(false);
@@ -33,33 +33,33 @@ class App:Form {
  }
  bool Yes(string s){return MessageBox.Show(this,s,"NAIKA   /   Permission",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;}
  public App(Vault v){
-  vault=v;Text="NAIKA    /    Windows preview";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
-  ClientSize=new Size(760,625);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;AutoScroll=true;
+  vault=v;Text="NAIKA    /    Windows • 0.2";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
+  ClientSize=new Size(760,685);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;AutoScroll=true;
   Add(new Label(),"N A I K A     /     01",22,12,190,32).ForeColor=mint;
   Btn("Mini",219,11,65,Toggle);
   Btn("STOP   F8",293,11,115,StopNow).BackColor=Color.FromArgb(193,46,70);
   state=Add(new Label(),"Starting",22,49,390,30);state.ForeColor=mint;
   mic=Add(new Label(),"Microphone off",22,225,380,25);
-  listen=Btn("Mic on",22,258,100,()=>Mic(!voice.On));
+  listen=Btn("Mic on",22,258,100,()=>Mic(!Live));
   var talk=Btn("Hold to talk",130,258,130,()=>{});
-  talk.MouseDown+=(o,e)=>{voice.Silence();voice.Hold=true;if(!voice.On){voice.Pushing=true;Mic(true);}};
+  talk.MouseDown+=(o,e)=>{voice.Silence();voice.Hold=true;if(!Live){voice.Pushing=true;Mic(true);}};
   talk.MouseUp+=(o,e)=>{voice.Hold=false;if(voice.Pushing)FinishHold();};
-  listen.Click+=(o,e)=>listen.Tag=voice.On?(object)true:null;
+  listen.Click+=(o,e)=>listen.Tag=Live?(object)true:null;
   resume=Btn("Resume",268,258,140,()=>{if(armed&&gate.Stopped&&Yes("Allow new commands? Cancelled tasks will stay cancelled.")){gate.Resume();state.Text="Ready";}});
   control=Btn("Control off",22,301,184,()=>{
    if(gate.Control){Lock();return;}
    var t=gate.Ticket;
-   if(!gate.Stopped&&Yes("Allow Calculator, Notepad, window count, local notes and workspace for this profile? Searches still require approval. Lock privacy revokes this.")&&!t.IsCancellationRequested){vault.Write("control","yes");gate.Control=true;}
+   if(!gate.Stopped&&Yes("Allow Calculator buttons, Notepad typing, browser tabs and scrolling, window management, local notes and workspace for this profile? Searches still require approval. Lock privacy revokes this.")&&!t.IsCancellationRequested){vault.Write("control","v2");gate.Control=true;}
   });
   Btn("Lock privacy",214,301,194,Lock);
   cmd=Add(new TextBox(),"",22,351,290,30);
   var run=Btn("Run",320,346,88,()=>{string s=cmd.Text;cmd.Clear();Act(s);});
   cmd.KeyDown+=(o,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;run.PerformClick();}};
-  output=Add(new TextBox{Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical},"Say “Hey Naika, open calculator” or type help.",22,393,386,140);
+  output=Add(new TextBox{Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical},"Try “open calculator then press 7+5=” or “open notepad then type Hello”. Use Do for a model plan.",22,393,386,140);
   sound=Add(new CheckBox{Checked=true},"Speak",22,545,94,31);rate=Add(new NumericUpDown{Minimum=-6,Maximum=6},"0",174,548,60,28);
   Add(new Label(),"Rate",128,545,46,30);Btn("Clear data",265,544,143,ClearData);
   stats=Add(new Label(),"",22,582,384,27);
-  Add(new Label(),"MODEL   /   ASK ONLY",438,14,295,30).ForeColor=mint;
+  Add(new Label(),"MODEL   /   PLAN + ASK",438,14,295,30).ForeColor=mint;
   providers=Add(new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList},"",438,55,298,30);
   providers.Items.AddRange(Router.Names);
   model=Add(new TextBox(),"",438,90,298,30);
@@ -75,22 +75,22 @@ class App:Form {
   history=Add(new ListBox{BorderStyle=BorderStyle.None},"",438,422,298,180);
   tray=new NotifyIcon{Icon=SystemIcons.Application,Text="NAIKA • Double click to restore"};
   tray.DoubleClick+=(o,e)=>{Show();WindowState=FormWindowState.Normal;Activate();};
-  Resize+=(o,e)=>{if(WindowState==FormWindowState.Minimized){if(voice.On)Mic(false);Hide();}};
+  Resize+=(o,e)=>{if(WindowState==FormWindowState.Minimized){if(Live)Mic(false);Hide();}};
   clock=new System.Windows.Forms.Timer{Interval=80};
   clock.Tick+=(o,e)=>{tick++;Invalidate(new Rectangle(25,80,380,144));if(tick%6==0){
    stats.Text="F8 "+(armed?"registered":"unavailable")+"     •     "+Environment.WorkingSet/1048576+" MB     •     "+(gate.Control?"Control allowed":"Control off");
    control.Text=gate.Control?"Revoke control":"Allow control";resume.Enabled=armed&&gate.Stopped;
   }};
-  gate.Control=vault.Read("control")=="yes";gate.Stop(false);
+  AudioPanel();gate.Control=vault.Read("control")=="v2";gate.Stop(false);
   var startup=gate.Ticket;
   Shown+=(o,e)=>{tray.Visible=true;clock.Start();Brake.Watch(StopNow,ok=>Post(()=>{armed=ok;if(ok&&!stoppedByUser&&startup==gate.Ticket){gate.Resume();state.Text="Ready";}else if(ok){state.Text="Stopped";}else state.Text="F8 unavailable • close conflict and restart";}));};
-  FormClosing+=(o,e)=>{clock.Stop();gate.Stop(false);voice.Silence();voice.Off();tray.Visible=false;tray.Dispose();};
+  FormClosing+=(o,e)=>{clock.Stop();gate.Stop(false);voice.Silence();EndAudio();whisper.Dispose();tray.Visible=false;tray.Dispose();};
  }
  void SaveKey(){
   int i=providers.SelectedIndex;if(i==0||i==7){key.Clear();state.Text="Local route needs no key";return;}
   if(!gate.Stopped&&key.TextLength>0){vault.Write("api"+i,key.Text.Trim());key.Clear();state.Text="Key saved for "+Router.Names[i];}
  }
- void Toggle(){mini=!mini;AutoScroll=!mini;ClientSize=mini?new Size(426,343):new Size(760,625);TopMost=mini;}
+ void Toggle(){mini=!mini;AutoScroll=!mini;ClientSize=mini?new Size(426,343):new Size(760,685);TopMost=mini;}
  protected override void OnPaint(PaintEventArgs e){
   base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
   for(int i=0;i<9;i++){
@@ -102,10 +102,10 @@ class App:Form {
  void Post(Action a){try{BeginInvoke(a);}catch(InvalidOperationException){}}
  async void FinishHold(){
   var t=gate.Ticket;
-  await Task.Delay(850);
+  await Task.Delay(850);while(decoding&&!t.IsCancellationRequested)await Task.Delay(80);
   if(!t.IsCancellationRequested&&voice.Pushing&&!voice.Hold)Mic(false);
  }
- void Mic(bool on){
+ void WindowsMic(bool on){
   if(on&&!gate.Stopped)try{
    mic.Text="Listening • "+voice.Start(s=>{
     string d;Job j=Planner.Parse(s,out d);
@@ -126,7 +126,7 @@ class App:Form {
  }
  void ClearData(){
   if(!Yes("Delete all NAIKA saved notes, keys and permissions permanently?"))return;
-  Lock();foreach(var k in vault.Notes())vault.Erase(k);
+  Lock();ear.Bank.Clear();for(int slot=0;slot<Ear.Commands.Length*2;slot++)vault.Erase("phrase"+slot);foreach(var k in vault.Notes())vault.Erase(k);
   for(int i=0;i<Router.Names.Length;i++)vault.Erase("api"+i);
  }
  internal bool ReadyForTest {get{return armed&&!gate.Stopped;}}
@@ -138,7 +138,9 @@ class App:Form {
   if(gate.Stopped||busy)return;
   busy=true;var t=gate.Ticket;voice.Silence();state.Text="Planning • "+j;
   try{
-   if(j==Job.Unknown){state.Text="Unknown command • type help";return;}
+   if(j==Job.Unknown||j==Job.Plan||j==Job.Window||j==Job.Type||j==Job.CalcKey||Agent.Multi(input)){
+    await RunGoal(input,j==Job.Plan?data:input,t);return;
+   }
    int i=providers.SelectedIndex;string m=model.Text;DateTime until=DateTime.MinValue;
    if(j==Job.Ask||j==Job.Search){
     if(Planner.Sensitive(data)||data.Length==0)throw new UnauthorizedAccessException();
@@ -149,7 +151,7 @@ class App:Form {
    gate.Run(j,t,()=>{
     switch(j){
      case Job.Time:result=DateTime.Now.ToString("t");break;
-     case Job.Help:result="Voice: Hey Naika + time, open calculator, open notepad, check screen, open folder, new note, save note. Stop or lock privacy anytime while listening.\r\nWith dictation or typed: note TEXT, search TERMS, ask QUESTION. ఆపు / ఆగు = stop.";break;
+     case Job.Help:result="Say Hey Naika + time, open calculator, open notepad, check screen, open folder, new note, save note. Stop or lock privacy anytime while listening.\r\nTry do TASK, switch browser, next tab, scroll down, maximize, note TEXT, search TERMS, ask QUESTION. ఆపు / ఆగు = stop.";break;
      case Job.Note:if(data.Length>0)note.AppendText(data+Environment.NewLine);note.Focus();result="Note ready";break;
      case Job.Save:vault.SaveNote(note.Text);result="Encrypted copy verified";break;
      case Job.Screen:task=Task.Run(()=>{t.ThrowIfCancellationRequested();return Desktop.Screen();},t);break;

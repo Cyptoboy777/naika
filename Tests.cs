@@ -25,6 +25,29 @@ class Tests {
   string root=Path.Combine(Path.GetTempPath(),"naika"+Guid.NewGuid().ToString("N"));
   try{
    var watch=Stopwatch.StartNew();var v=new Vault(root);
+   Check(Agent.Local("open calculator then press 7+5=").Length==2,"local plan");
+   Check(Agent.Local("హే నైకా కాలిక్యులేటర్ తెరువు తర్వాత సమయం").Length==2,"Telugu plan");
+   Check(Agent.Parse("[\"switch browser\",\"next tab\"]")[1].Kind==Job.Window,"browser plan");
+   foreach(var bad in new[]{"[]","[\"ask data\"]","[\"type otp 123456\"]","[\"switch browser\",\"run cmd\"]","[\"press 1;2\"]","[\"search test\"]","[\"continue\"]"}){
+    try{Agent.Parse(bad);throw new Exception("plan accepted");}catch(FormatException){Check(true,"unsafe or invalid plan blocked");}
+   }
+   Check(Hands.Button('7')=="num7Button"&&Hands.Button('+')=="plusButton","calculator controls");
+   var gate=new Gate{Control=true};int count=0;
+   Deny(()=>Agent.Execute(Agent.Local("time then time"),gate,gate.Ticket,s=>{count++;gate.Stop(false);return Task.FromResult("ok");},(n,msg)=>{}).GetAwaiter().GetResult(),"cancel between steps");
+   Check(count==1,"remaining steps suppressed");
+   Func<double,short[]> tone=freq=>Enumerable.Range(0,8000).Select(i=>(short)(10000*Math.Sin(i*freq/16000*6.28318))).ToArray();
+   var ear=new Ear();ear.Learn(v,2,Ear.Encode(tone(470)));ear.Load(v);
+   Check(ear.Match(Ear.Encode(tone(470)))=="stop","encrypted template roundtrip");
+   Check(ear.Match(Ear.Encode(tone(3000)))=="","different synthetic tone rejected");
+   lines.Add("WinMM input devices: "+Capture.waveInGetNumDevs());
+   if(Whisper.Available){
+    using(var w=new Whisper()){
+     var bytes=File.ReadAllBytes("native/upstream/samples/jfk.wav");
+     short[] clip=new short[bytes.Length/2];Buffer.BlockCopy(bytes,0,clip,0,clip.Length*2);
+     Check(w.Read(clip,"en",CancellationToken.None).Contains("country"),"packaged Whisper English audio");
+     Check(w.Read(tone(470),"te",CancellationToken.None)!=null,"Telugu decoder starts (no language accuracy test)");
+    }
+   }
    string d;foreach(string s in new[]{"stop","naika stop","ఆపు","ఆగు","pause","cancel everything"})Check(Planner.Parse(s,out d)==Job.Stop,s);
    Check(Planner.Parse("Hey Naika open calculator",out d)==Job.Calculator,"wake text");
    Check(Planner.Parse("note Hello!",out d)==Job.Note&&d=="Hello!","note text");
@@ -48,7 +71,7 @@ class Tests {
    Deny(()=>pending.GetAwaiter().GetResult(),"pending HTTP cancelled");
    {var b=new Brake(()=>g.Stop(true));lines.Add("F8 registration available: "+b.Ready);b.Close();}
    lines.Add("English recognizers: "+System.Linq.Enumerable.Count(System.Speech.Recognition.SpeechRecognitionEngine.InstalledRecognizers(),r=>r.Culture.TwoLetterISOLanguageName=="en"));
-   v.Write("control","yes");
+   v.Write("control","v2");
    watch.Restart();using(var app=new App(v)){
     app.CreateControl();var handle=app.Handle;
     using(var bmp=new System.Drawing.Bitmap(app.Width,app.Height)){app.DrawToBitmap(bmp,new System.Drawing.Rectangle(0,0,bmp.Width,bmp.Height));}
@@ -59,7 +82,10 @@ class Tests {
     Check(app.ReadyForTest,"startup with F8 message loop");
     app.MuteForTest();app.Act("note synthetic");app.Act("save note");
     Check(v.Notes().Length==2,"UI to encrypted note");
-    app.Act("stop");Application.DoEvents();app.Act("save note");Check(!app.ReadyForTest&&v.Notes().Length==2,"UI stopped");
+    app.Act("note second then save note");
+    watch.Restart();while(v.Notes().Length<3&&watch.ElapsedMilliseconds<2000){Application.DoEvents();Thread.Sleep(10);}
+    Check(v.Notes().Length==3,"UI multi-step note verified");
+    app.Act("stop");Application.DoEvents();app.Act("save note");Check(!app.ReadyForTest&&v.Notes().Length==3,"UI stopped");
     app.Close();
    }
    try{
@@ -84,6 +110,7 @@ class Tests {
   finally{File.WriteAllLines("report.txt",lines);if(Directory.Exists(root))Directory.Delete(root,true);}
  }
 }
+
 
 
 
