@@ -2,13 +2,13 @@ name: Windows preview
 on:
   push:
     branches: [dev/naika-windows]
-    paths: ['*.cs', 'build.ps1', '.github/workflows/windows.yml']
+    paths: ['native/**', '*.cs', 'build.ps1', '.github/workflows/windows.yml']
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
         with:
@@ -16,6 +16,7 @@ jobs:
       - shell: pwsh
         run: |
           if ((Get-FileHash NAIKA.exe).Hash -ne (Get-Content SHA256.txt).Split(' ')[0]) {throw 'Checked-in binary checksum mismatch'}
+          ./native/build.ps1
           ./build.ps1
           if ((Select-String -Path report.txt -Pattern '^PASS ').Count -lt 28) {throw 'Test count regression'}
       - uses: actions/upload-artifact@v4
@@ -42,3 +43,4 @@ jobs:
         run: |
           if ((Get-FileHash NAIKA.exe).Hash -ne (Get-Content SHA256.txt).Split(' ')[0]) {throw 'Hash mismatch'}
           gh release create "v0.1.0-preview.$env:GITHUB_RUN_NUMBER" NAIKA.exe SHA256.txt report.txt --target $env:GITHUB_SHA --prerelease --title "NAIKA Windows x64 - unsigned preview" --notes "Limited English voice and fixed actions. Physical microphone, Telugu speech and full desktop automation are not validated. Read README and SECURITY before use."
+
