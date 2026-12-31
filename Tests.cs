@@ -192,14 +192,18 @@ class Tests {
     app.ShowInTaskbar=false;app.Opacity=0;app.Show();
     watch.Restart();while(!app.ReadyForTest&&watch.ElapsedMilliseconds<2500){Application.DoEvents();Thread.Sleep(10);}
     Check(app.ReadyForTest,"startup with F8 message loop");
+    SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
     app.MuteForTest();app.Act("hello");Check(app.ReplyForTest.Contains("నమస్తే"),"visible local greeting");app.Act("note synthetic");app.Act("save note");
     Check(v.Notes().Length==2,"UI to encrypted note");
     app.Act("note second then save note");
-    watch.Restart();while(v.Notes().Length<3&&watch.ElapsedMilliseconds<2000){Application.DoEvents();Thread.Sleep(10);}
-    Check(v.Notes().Length==3,"UI multi-step note verified");
+    watch.Restart();while(app.BusyForTest&&watch.ElapsedMilliseconds<2000){Application.DoEvents();Thread.Sleep(10);}
+    Check(!app.BusyForTest&&v.Notes().Length==3,"UI multi-step note verified");
     app.Act("stop");Application.DoEvents();app.Act("save note");Check(!app.ReadyForTest&&v.Notes().Length==3,"UI stopped");
-    TraceStep("Closing app");app.Close();TraceStep("App closed");
+    TraceStep("Closing app");
+    app.Hide();Application.DoEvents();app.Close();
+    Check(app.IsDisposed,"window closed after stop");
    }
+   SynchronizationContext.SetSynchronizationContext(null);
    TraceStep("Windows speech diagnostic");
    using(var child=Process.Start(new ProcessStartInfo(Application.ExecutablePath,"--speech-test"){UseShellExecute=false,CreateNoWindow=true})){
     if(!child.WaitForExit(45000)){

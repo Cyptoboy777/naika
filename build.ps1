@@ -20,7 +20,12 @@ $meta=@("Windows.Media","Windows.Graphics","Windows.Foundation","Windows.Storage
 & "$fx\csc.exe" @resources @meta /r:System.Runtime.dll /r:System.Runtime.WindowsRuntime.dll /r:System.Runtime.InteropServices.WindowsRuntime.dll /nologo /codepage:65001 /platform:x64 /optimize+ /target:winexe /out:NAIKA.exe /r:System.Security.dll /r:System.Net.Http.dll /r:System.Web.Extensions.dll "/r:$speech" "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\WPF\UIAutomationClient.dll" "/r:$fx\WPF\UIAutomationTypes.dll" *.cs
 if($LASTEXITCODE){throw 'Compilation failed'}
 $p=Start-Process -FilePath "$PWD\NAIKA.exe" -ArgumentList '--test' -PassThru
-if(-not $p.WaitForExit(460000)){
+$timer=[Diagnostics.Stopwatch]::StartNew()
+while(!$p.WaitForExit(10000) -and $timer.Elapsed.TotalSeconds -lt 450){
+ if(Test-Path progress.txt){Write-Host ('Latest check | '+(Get-Content progress.txt -Tail 1))}
+ if($p.MainWindowTitle -match 'Unhandled exception|Microsoft .NET Framework'){throw 'Unattended desktop exception'}
+}
+if(!$p.HasExited){
  $p.Kill()
  if(Test-Path progress.txt){Get-Content progress.txt}
  throw 'Packaged self-test timeout'

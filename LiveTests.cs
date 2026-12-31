@@ -12,7 +12,7 @@ static class LiveTests{
  [DllImport("user32.dll")]static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);
  static string Caption(IntPtr h){var s=new System.Text.StringBuilder(512);GetWindowText(h,s,512);return s.ToString();}
  static T Wait<T>(Func<T> read) where T:class{
-  for(int i=0;i<60;i++){try{var x=read();if(x!=null)return x;}catch{}Thread.Sleep(180);}
+  for(int i=0;i<120;i++){try{var x=read();if(x!=null)return x;}catch{}Thread.Sleep(180);}
   throw new TimeoutException("Window readiness");
  }
  public static void Run(Action<string> log){

@@ -11,6 +11,7 @@ using System.Net.Http;
 
 partial class App:Form {
  [STAThread]static int Main(string[] args){
+  if(args.Contains("--test"))Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
   Application.EnableVisualStyles();
   Application.SetCompatibleTextRenderingDefault(false);
   if(args.Contains("--speech-test"))return Tests.SpeechDiagnostic();
@@ -89,14 +90,20 @@ partial class App:Form {
   }};
   AudioPanel();WatchPanel();gate.Control=vault.Read("control")=="v3";gate.Stop(false);
   var startup=gate.Ticket;
-  Shown+=(o,e)=>{tray.Visible=true;clock.Start();Brake.Watch(StopNow,ok=>Post(()=>{armed=ok;if(ok&&!stoppedByUser&&startup==gate.Ticket){gate.Resume();state.Text="Ready";}else if(ok){state.Text="Stopped";}else state.Text="F8 unavailable • close conflict and restart";}));};
-  FormClosing+=(o,e)=>{clock.Stop();DropWatch();gate.Stop(false);voice.Silence();EndAudio();whisper.Dispose();tray.Visible=false;tray.Dispose();};
+  Shown+=(o,e)=>{tray.Visible=ShowInTaskbar;clock.Start();Brake.Watch(StopNow,ok=>Post(()=>{armed=ok;if(ok&&!stoppedByUser&&startup==gate.Ticket){gate.Resume();state.Text="Ready";}else if(ok){state.Text="Stopped";}else state.Text="F8 unavailable • close conflict and restart";}));};
+  FormClosing+=(o,e)=>{
+   clock.Stop();gate.Stop(false);watchGeneration++;hands.Watched=null;
+   voice.Silence();if(Live)EndAudio();whisper.Dispose();
+   if(tray.Visible)tray.Visible=false;
+  };
+  FormClosed+=(o,e)=>{clock.Dispose();tray.Dispose();};
  }
  void SaveKey(){
   int i=providers.SelectedIndex;if(i==0||i==7){key.Clear();state.Text="Local route needs no key";return;}
   if(!gate.Stopped&&key.TextLength>0){vault.Write("api"+i,key.Text.Trim());key.Clear();state.Text="Key saved for "+Router.Names[i];}
  }
  void Toggle(){DropWatch();mini=!mini;AutoScroll=!mini;ClientSize=mini?new Size(426,343):new Size(760,685);TopMost=mini;}
+ internal bool BusyForTest {get{return busy;}}
  internal string ReplyForTest {get{return output.Text;}}
  void Post(Action a){try{BeginInvoke(a);}catch(InvalidOperationException){}}
  async void FinishHold(){
