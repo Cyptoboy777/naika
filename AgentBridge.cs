@@ -53,9 +53,10 @@ partial class App {
    token.ThrowIfCancellationRequested();
    var info=new ProcessStartInfo(exe,test?"--check-workspace":"--naika"){
     WorkingDirectory=path,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,
-    RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8
+    RedirectStandardError=test,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8
    };
    using(var p=Process.Start(info)){
+    var errors=test?p.StandardError.ReadToEndAsync():null;
     agentProcess=p;
     try{
      p.StandardInput.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(goal)));
@@ -66,7 +67,7 @@ partial class App {
       if(line=="ready"||line=="working"||line.StartsWith("reply ")||test&&line.StartsWith("E2E "))receive(line);
      }
      p.WaitForExit();
-     if(p.ExitCode!=0)throw new InvalidOperationException("Workspace exited "+p.ExitCode);
+     if(p.ExitCode!=0)throw new InvalidOperationException("Workspace exited "+p.ExitCode+(test?" "+errors.Result:""));
     }finally{agentProcess=null;try{p.StandardInput.Close();}catch{}}
    }
   }finally{try{File.Delete(exe);Directory.Delete(path);}catch(IOException){}catch(UnauthorizedAccessException){}}

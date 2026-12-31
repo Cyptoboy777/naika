@@ -66,6 +66,20 @@ def verify(root, goal):
         # No model call. Navigate, extract, save and independently read a public page.
         def allow(name, text, image):
             return name in ("browse","extract","write_text","read_text")
-        agent = Agent(Settings(private=False), drive, allow, Event(), lambda s:None, lambda b:None)
-        answer = agent.run("save page https://example.org/ as web.txt")
-        check("Verified web.txt" in answer and "Example Domain" in (drive.root/"web.txt").read_text(), "web to file")
+        pages = [("https://raw.githubusercontent.com/Cyptoboy777/naika/fc65271c73b00d2d334a1764ed3eef2b2aa48a68/README.md", "NAIKA"),
+                 ("https://www.python.org/","Python"), ("https://example.com/", "Example Domain")]
+        for i,(url,expected) in enumerate(pages):
+            name = f"web{i}.txt"
+            agent = Agent(Settings(private=False), drive, allow, Event(),
+                          lambda s: print("E2E step", s, flush=True), lambda b:None)
+            try:
+                answer = agent.run(f"save page {url} as {name}")
+                content = (drive.root/name).read_text(encoding="utf8")
+                if expected in content and answer.startswith("Verified"):
+                    print("E2E URL", url, len(content), flush=True)
+                    check(True, "web to file")
+                    break
+            except Exception as exc:
+                print("E2E exception", type(exc).__name__,str(exc).splitlines()[0][:220], flush=True)
+        else:
+            raise RuntimeError("No public page was saved and verified")

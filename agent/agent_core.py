@@ -104,7 +104,10 @@ class Agent:
         else:
             url, path = save.groups()
             page = step("browse", url=url)
-            text = page["title"] + "\n" + step("extract", selector="body")
+            body = step("extract", selector="body")
+            if not body.strip():
+                raise RuntimeError("No readable page text")
+            text = page["title"] + "\n" + body
             if not text.strip():
                 raise RuntimeError("No readable page text")
         if self.tools.drive.path(path, True).exists():

@@ -259,7 +259,9 @@ class Browser:
         page = self.page
         if name in {"browse", "web_search"}:
             url = a["url"] if name == "browse" else "https://www.google.com/search?q=" + quote_plus(a["query"])
-            page.goto(public_url(url), wait_until="domcontentloaded")
+            response = page.goto(public_url(url), wait_until="domcontentloaded", timeout=25000)
+            if response is None or not response.ok:
+                raise RuntimeError("Page unavailable, HTTP " + str(response.status if response else "unknown"))
         else:
             public_url(page.url)
             el = page.locator(a["selector"])

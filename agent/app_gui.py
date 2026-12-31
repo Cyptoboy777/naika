@@ -337,9 +337,9 @@ def main():
             app.events.put(("disconnect", None))
         threading.Thread(target=disconnect, daemon=True).start()
         print("ready", flush=True)
-        if goal:
+        if goal and not app.stop.is_set():
             app.task.insert("1.0", goal)
-            root.after(200, app.run)
+            root.after(200, lambda: None if app.stop.is_set() or app.closing else app.run())
     root.mainloop()
 
 
