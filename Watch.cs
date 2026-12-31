@@ -15,6 +15,8 @@ class View {
  internal readonly DateTime Expires;
  internal string Summary;
  internal int Changes;
+ internal bool Vision;
+ internal string LastState="idle";
  internal View(IntPtr h,int id,string name){Window=h;Id=id;Name=name;Expires=DateTime.UtcNow.AddMinutes(10);}
  public bool Current(){
   int owner;Hands.GetWindowThreadProcessId(Window,out owner);
@@ -28,6 +30,7 @@ partial class Hands {
   IntPtr h=GetForegroundWindow();int id;GetWindowThreadProcessId(h,out id);
   using(var p=Process.GetProcessById(id)){
    string name=Identify(p);
+   if(name==""&&p.Id!=Process.GetCurrentProcess().Id&&p.SessionId==Process.GetCurrentProcess().SessionId&&!System.Text.RegularExpressions.Regex.IsMatch(p.ProcessName,@"(?i)(password|vault|credential|terminal|powershell|cmd$|pwsh|keepass|wallet|logon|security|auth|bank|consent|conhost|mmc$|regedit)"))name="app";
    if(name==""||p.MainWindowHandle!=h)throw new UnauthorizedAccessException();
    return new View(h,id,name);
   }
@@ -84,25 +87,28 @@ static class Recovery {
  }
 }
 partial class App {
- Button watchBtn;Label watchStatus;
+ Button watchBtn;Label watchStatus;CheckBox visual;
  int watchGeneration;
  bool scanning;
  void WatchPanel(){
+  visual=Add(new CheckBox(),"Local vision",438,580,298,29);
   watchBtn=Btn("Watch window",437,616,151,ToggleWatch);
   Btn("Commands",596,616,140,()=>MessageBox.Show(this,
-   "Choose Watch window and switch to your target within four seconds. Use voice or type a command. For typed commands the target must regain focus during the countdown.\n\nCalculator: move 40 60, click 40 60, press 7+5=\nNotepad: click 40 60, drag 20 50 70 50, key ctrl+a, key right, key end, write Hello\nPaint canvas: move, click, drag with percentages\nBrowser: key ctrl+tab, key pageup, key pagedown, next tab, previous tab, scroll down\n\nCoordinates are percentages of the client area. Only supported controls receive input. F8 stops work. No passwords or page content are read.","NAIKA tools"));
+   "Choose Watch window and switch to your target within four seconds. Use voice or type a command. For typed commands the target must regain focus during the countdown.\n\nCalculator: move 40 60, click 40 60, press 7+5=\nNotepad: click 40 60, drag 20 50 70 50, key ctrl+a, key right, key end, write Hello\nPaint canvas: move, click, drag with percentages\nBrowser: key ctrl+tab, key pageup, key pagedown, next tab, previous tab, scroll down\n\nCoordinates are percentages of the client area. Only supported controls receive input. F8 stops work. Check Local vision before Watch to enable local OCR. Find TEXT looks for a label in up to six views. Keep private content out of the watched window.","NAIKA tools"));
   watchStatus=Add(new Label(),"Window watch off • local only",22,651,710,26);watchStatus.ForeColor=mint;
  }
  void DropWatch(){
-  watchGeneration++;hands.Watched=null;watchBtn.Text="Watch window";
+  watchGeneration++;hands.Watched=null;visual.Enabled=true;watchBtn.Text="Watch window";
   watchStatus.Text="Window watch off • local only";
  }
  async void ToggleWatch(){
   if(hands.Watched!=null||watchBtn.Text=="Cancel watch"){DropWatch();return;}
   if(gate.Stopped||!gate.Control||busy||mini){state.Text="Enable control in full view first";return;}
   var t=gate.Ticket;
-  if(!Yes("Watch one foreground window for 10 minutes? Switch to Calculator, Notepad, Paint, Edge or Chrome in four seconds. NAIKA checks visible control types and focus locally, without reading text or saving images. This enables scoped pointer and keyboard commands. F8 stops it."))return;
-  if(t.IsCancellationRequested||gate.Stopped)return;
+  bool useVision=visual.Checked;
+  if(!Yes("Watch one app for up to 10 minutes? Switch to it within four seconds. This enables supported controls and local accessibility checks. F8 stops it. "+(useVision?"Local vision captures this window while active and reads visible text on this PC to identify loading, errors and requested labels. No images or OCR text saved or sent. Choose public or synthetic content only.":"No image capture.")))return;
+  visual.Enabled=false;
+  if(t.IsCancellationRequested||gate.Stopped){DropWatch();return;}
   int version=++watchGeneration;watchBtn.Text="Cancel watch";
   try{
    for(int i=4;i>0;i--){
@@ -111,7 +117,14 @@ partial class App {
     await Task.Delay(1000,t);
    }
    if(version!=watchGeneration)return;
-   gate.Run(Job.Screen,t,()=>hands.Watched=Hands.Pick(),DateTime.MinValue);
+   View chosen=Hands.Pick();
+   if(useVision||chosen.Name=="app"){
+    var name=Process.GetProcessById(chosen.Id).ProcessName;
+    if(!Yes("Allow "+name+" (process "+chosen.Id+") for this session? "+(useVision?"Visible content will be read locally while foreground. ":"Only accessible roles and focus are inspected. ")+"Return to that window to continue.")){DropWatch();return;}
+   }
+   if(version!=watchGeneration||t.IsCancellationRequested||!chosen.Current()){DropWatch();return;}
+   chosen.Vision=useVision;
+   gate.Run(Job.Screen,t,()=>hands.Watched=chosen,DateTime.MinValue);
    watchBtn.Text="Stop watch";PollWindow();
   }catch{if(version==watchGeneration){DropWatch();state.Text="No supported foreground window";}}
  }
@@ -124,10 +137,17 @@ partial class App {
   try{
    var text=await Recovery.Read(()=>Hands.Describe(v),t,n=>Post(()=>{if(v==hands.Watched)watchStatus.Text="Refreshing window • retry "+n;}));
    if(v!=hands.Watched||t.IsCancellationRequested)return;
+   if(v.Vision){
+    var x=await Task.Run(()=>hands.See(v,"",t),t);
+    if(v!=hands.Watched||t.IsCancellationRequested)return;
+    v.LastState=x.State;
+    if(x.State=="protected"){DropWatch();state.Text="Sensitive screen • watch ended";return;}
+    text="Vision "+x.State+" • "+x.Words+" words • "+text;
+   }
    if(text!=v.Summary)v.Changes++;
    v.Summary=text;
    watchStatus.Text="LIVE "+DateTime.Now.ToString("HH:mm:ss")+" • "+text+" • updates "+v.Changes;
-  }catch{if(v==hands.Watched){DropWatch();state.Text="Watch ended • target unavailable";}}
+  }catch{if(v==hands.Watched){DropWatch();state.Text=v.Vision?"Vision unavailable • check Windows OCR":"Watch ended • target unavailable";}}
   finally{scanning=false;}
  }
 }

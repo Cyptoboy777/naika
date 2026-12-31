@@ -12,7 +12,7 @@ class Step {
  public Job Kind; public string Value,Command;
 }
 static class Agent {
- public const string Instruction="Convert this user's English, Telugu or mixed desktop request to a JSON array of 1 to 8 command strings. No markdown. Valid commands: open notepad, switch notepad, type TEXT (literal user-provided single line text in an empty Notepad tab), open calculator, switch calculator, press 7+5= (digits and +-*/= only), switch browser, open browser, next tab, previous tab, scroll up, scroll down, maximize, minimize, restore window, note TEXT, save note, check screen, time, open folder. For an explicitly watched window you can also request move X Y, click X Y, drag X Y X Y (coordinates as integer percentages 1-99 only if explicitly given by user), key ctrl+a, key ctrl+tab, key pagedown, write TEXT (Notepad only). Never guess coordinates. Switch target before window commands if needed. No other tools. No sending, secrets or web submission. Never invent user content. Return [] if impossible.";
+ public const string Instruction="Convert this user's English, Telugu or mixed desktop request to a JSON array of 1 to 8 command strings. No markdown. Valid commands: open notepad, switch notepad, type TEXT (literal user-provided single line text in an empty Notepad tab), open calculator, switch calculator, press 7+5= (digits and +-*/= only), switch browser, open browser, next tab, previous tab, scroll up, scroll down, maximize, minimize, restore window, note TEXT, save note, check screen, time, open folder. For local vision use find LABEL for user-specified public text. For an explicitly watched window you can also request move X Y, click X Y, drag X Y X Y (coordinates as integer percentages 1-99 only if explicitly given by user), key ctrl+a, key ctrl+tab, key pagedown, write TEXT (Notepad only). Never guess coordinates. Switch target before window commands if needed. No other tools. No sending, secrets or web submission. Never invent user content. Return [] if impossible.";
  static readonly string split=@"\s+(?:and then|then|తర్వాత|తరువాత|tarvata|taruvatha|tharvatha|tarvatha|తర్వాతగా)\s+";
  public static bool Multi(string s){return Regex.IsMatch(s,split,RegexOptions.IgnoreCase);}
  public static Step[] Local(string s){return Validate(Regex.Split(s.Trim(),split,RegexOptions.IgnoreCase));}
@@ -28,6 +28,7 @@ static class Agent {
    if(x.Length>380||Regex.IsMatch(x,@"[\p{Cc}\p{Cf}]"))throw new FormatException();
    string data;Job j=Planner.Parse(x,out data);
    switch(j){
+    case Job.Find:if(data.Length==0||data.Length>80||Planner.Sensitive(data))throw new FormatException();break;
     case Job.Input:Gesture.Parse(data);break;
     case Job.Note:case Job.Type:
      if(data.Length==0||Planner.Sensitive(data))throw new FormatException();break;
@@ -101,6 +102,15 @@ partial class App{
    await Agent.Execute(steps,gate,t,async s=>{
     await Task.Yield();t.ThrowIfCancellationRequested();
     if(s.Kind==Job.Time)return DateTime.Now.ToString("t");
+    var active=hands.Watched;
+    if(s.Kind==Job.Find){
+     state.Text="Focus watched window • locating label";
+     return await hands.FindOnScreen(active,s.Value,gate,t);
+    }
+    if(active!=null&&active.Vision&&(s.Kind==Job.Input||s.Kind==Job.Type||s.Kind==Job.CalcKey||s.Kind==Job.Window&&!s.Value.StartsWith("switch ")&&!s.Value.StartsWith("open "))){
+     state.Text="Checking visible state • focus target";
+     await hands.ReadyView(active,"",t);
+    }
     if(s.Kind==Job.Input){
      var receipt=await ApplyInput(s,t);
      var current=hands.Watched;

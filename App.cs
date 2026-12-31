@@ -33,7 +33,7 @@ partial class App:Form {
  }
  bool Yes(string s){return MessageBox.Show(this,s,"NAIKA   /   Permission",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;}
  public App(Vault v){
-  vault=v;Text="NAIKA    /    Windows • 0.3";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
+  vault=v;Text="NAIKA    /    Windows • 1.0";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
   ClientSize=new Size(760,685);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;AutoScroll=true;
   Add(new Label(),"N A I K A     /     03",22,12,190,32).ForeColor=mint;
   Btn("Mini",219,11,65,Toggle);
@@ -72,7 +72,7 @@ partial class App:Form {
   Btn("Save copy",438,338,144,()=>Act("save note"));
   Btn("Load latest",590,338,146,()=>{var t=gate.Ticket;gate.Run(Job.Note,t,()=>{var k=vault.Notes().FirstOrDefault();if(k!=null)note.Text=vault.Read(k);else state.Text="No saved notes";},DateTime.MinValue);});
   Add(new Label(),"ACTIVITY   /   SESSION",438,389,298,28).ForeColor=mint;
-  history=Add(new ListBox{BorderStyle=BorderStyle.None},"",438,422,298,180);
+  history=Add(new ListBox{BorderStyle=BorderStyle.None},"",438,422,298,150);
   tray=new NotifyIcon{Icon=SystemIcons.Application,Text="NAIKA • Double click to restore"};
   tray.DoubleClick+=(o,e)=>{Show();WindowState=FormWindowState.Normal;Activate();};
   Resize+=(o,e)=>{if(WindowState==FormWindowState.Minimized){if(Live)Mic(false);DropWatch();Hide();}};
@@ -138,10 +138,11 @@ partial class App:Form {
   if(gate.Stopped||busy)return;
   busy=true;var t=gate.Ticket;voice.Silence();state.Text="Planning • "+j;
   try{
-   if(j==Job.Input){
+   if(j==Job.Find&&hands.Watched==null){state.Text="Choose Local vision and Watch window first";return;}
+   if(j==Job.Input||j==Job.Find){
     try{Agent.Local(input);}catch(FormatException){state.Text="Unsupported input • see Commands";return;}
    }
-   if(j==Job.Input||j==Job.Unknown||j==Job.Plan||j==Job.Window||j==Job.Type||j==Job.CalcKey||Agent.Multi(input)){
+   if(j==Job.Find||j==Job.Input||j==Job.Unknown||j==Job.Plan||j==Job.Window||j==Job.Type||j==Job.CalcKey||Agent.Multi(input)){
     await RunGoal(input,j==Job.Plan?data:input,t);return;
    }
    int i=providers.SelectedIndex;string m=model.Text;DateTime until=DateTime.MinValue;

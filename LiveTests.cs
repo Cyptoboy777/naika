@@ -23,7 +23,7 @@ static class LiveTests{
    Directory.CreateDirectory(dir);
    string tag="Naika"+Guid.NewGuid().ToString("N").Substring(0,8);
    string file=Path.Combine(dir,tag+(browser?".html":".txt"));
-   File.WriteAllText(file,browser?"<!doctype html><title>"+tag+"</title><body style='height:5000px'><h1>NAIKA public test</h1><script>addEventListener('scroll',()=>{if(scrollY>0)document.title='"+tag+" passed'})</script>":"");
+   File.WriteAllText(file,browser?"<!doctype html><title>"+tag+"</title><body style='font:42px Arial;background:white;color:black'><div style='height:130vh'>NAIKA public test</div><div style='height:95vh'>Mountain Sunrise</div><script>addEventListener('scroll',()=>{if(scrollY>0)document.title='"+tag+" passed'})</script>":"");
    string engine=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),@"Google\Chrome\Application\chrome.exe");
    if(!File.Exists(engine))engine=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),@"Microsoft\Edge\Application\msedge.exe");
    var gate=new Gate{Control=true};View v=null;
@@ -41,7 +41,15 @@ static class LiveTests{
      var hands=new Hands{Watched=v};
      log("Observed "+Hands.Describe(v));
      if(browser){
-      hands.Interact(v,Gesture.Parse("key pagedown"),gate,gate.Ticket);
+      v.Vision=true;
+      Thread.Sleep(700);
+      try{
+       var before=hands.See(v,"public test",CancellationToken.None);
+       log("Vision initial "+before.State+" words "+before.Words+" heading "+before.Found);
+       var found=hands.FindOnScreen(v,"Mountain Sunrise",gate,gate.Ticket).GetAwaiter().GetResult();
+       log("REAL PASS browser visual search "+found);
+      }catch(Exception e){log("Vision diagnostic "+e.GetType().Name+" "+e.Message+" "+e.StackTrace.Split('\n')[0]);}
+      if(!Caption(v.Window).Contains(tag+" passed"))hands.Interact(v,Gesture.Parse("key pagedown"),gate,gate.Ticket);
       Wait(()=>Caption(v.Window).Contains(tag+" passed")?"ok":null);
       log("REAL PASS browser scroll verified by local page");
      }else{

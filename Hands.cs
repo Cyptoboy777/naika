@@ -83,6 +83,7 @@ partial class Hands {
    return "Focused "+kind;
   }
   string required=s.Kind==Job.Type?"notepad":s.Kind==Job.CalcKey?"calculator":a.Contains("tab")||a.StartsWith("scroll")?"browser":kind;
+  if(s.Kind==Job.Window&&Watched!=null&&new[]{"maximize","minimize","restore window"}.Contains(a))required=Watched.Name;
   if(required==null)throw new InvalidOperationException();
   if(!Valid()||kind!=required||(Watched!=null&&Watched.Name==required))Bind(required,t);
   IntPtr handle=target;

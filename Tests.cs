@@ -26,6 +26,11 @@ class Tests {
   string root=Path.Combine(Path.GetTempPath(),"naika"+Guid.NewGuid().ToString("N"));
   try{
    var watch=Stopwatch.StartNew();var v=new Vault(root);
+   Check(Insight.Analyze("Loading please wait","test").State=="waiting","wait on busy window");
+   Check(!Insight.Analyze("Password","password").Found,"protected window does not match");
+   Check(Insight.Analyze("MountaIN   sunrise","mountain sunrise").Found,"visible label inference");
+   Check(!Insight.Analyze("Access denied","access").Ready,"error stops action");
+   Check(Agent.Local("find Sunrise")[0].Kind==Job.Find,"find command");
    Check(Gesture.Parse("click 25 30").Allowed("calculator"),"scoped click");
    Check(Gesture.Parse("drag 30 40 55 60").Allowed("paint"),"scoped drag");
    Check(Gesture.Parse("key ctrl+tab").Allowed("browser"),"tab shortcut");

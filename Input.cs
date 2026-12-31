@@ -26,7 +26,7 @@ class Gesture {
  }
  public bool Allowed(string app){
   if(Verb=="write")return app=="notepad";
-  if(Verb=="key")return app=="browser"?new[]{"ctrl+tab","ctrl+shift+tab","pageup","pagedown"}.Contains(Arg):app=="notepad"&&!Arg.Contains("tab");
+  if(Verb=="key")return app=="app"?new[]{"pageup","pagedown","up","down","left","right","home","end"}.Contains(Arg):app=="browser"?new[]{"ctrl+tab","ctrl+shift+tab","pageup","pagedown"}.Contains(Arg):app=="notepad"&&!Arg.Contains("tab");
   if(Verb=="move")return true;
   if(app=="calculator")return Verb=="click";
   return app=="paint"||app=="notepad";
