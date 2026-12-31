@@ -82,6 +82,7 @@ class Tests {
        var transcript=w.Read(pcm,lang,CancellationToken.None);
        string payload;var intent=Planner.Parse(transcript,out payload);
        lines.Add("Whisper "+lang+" expected "+word+" heard ["+transcript+"] intent "+intent);
+       Check(Ear.BuiltIn().Match(Ear.Encode(pcm))==word,lang+" built-in phrase "+word+" different speed");
        string matched=trained.Match(Ear.Encode(pcm));
        lines.Add("Personal match "+lang+" "+word+" => "+matched);
        Check(matched==word,lang+" personal speech "+word+" different speed");

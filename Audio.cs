@@ -111,6 +111,21 @@ class Ear {
    v.Write("phrase"+slot,Convert.ToBase64String(buf.ToArray()));Bank[slot]=frames;
   }
  }
+ public static Ear BuiltIn(){
+  var result=new Ear();
+  for(int i=2;i<=5;i++){
+   var file=(i%2==0?"te":"en")+"-"+Commands[i/2]+".pcm";
+   using(var stream=typeof(Ear).Assembly.GetManifestResourceStream(file)){
+    if(stream==null)continue;
+    using(var reader=new BinaryReader(stream)){
+     var bytes=reader.ReadBytes((int)stream.Length);
+     var samples=new short[bytes.Length/2];Buffer.BlockCopy(bytes,0,samples,0,bytes.Length);
+     result.Bank[i]=Encode(samples);
+    }
+   }
+  }
+  return result;
+ }
  public void Load(Vault v){
   Bank.Clear();
   for(int i=0;i<Commands.Length*2;i++){

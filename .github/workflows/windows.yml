@@ -53,7 +53,8 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           ./build.ps1
-          if ((Select-String -Path report.txt -Pattern '^PASS ').Count -lt 66) {throw 'Test count regression'}
+          if ((Select-String -Path report.txt -Pattern '^PASS ').Count -lt 70) {throw 'Test count regression'}
+          if (!(Select-String report.txt -SimpleMatch 'Desktop fixture: drag and release received')) {throw 'Desktop input not verified'}
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64

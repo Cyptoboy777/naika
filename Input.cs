@@ -65,7 +65,7 @@ partial class Hands{
   return p;
  }
  static bool Editor(AutomationElement el){
-  return (el.Current.ControlType==ControlType.Edit||el.Current.ControlType==ControlType.Document)&&el.Current.ClassName.StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase);
+  return (el.Current.ControlType==ControlType.Edit||el.Current.ControlType==ControlType.Document)&&Regex.IsMatch(el.Current.ClassName,@"^(?:WindowsForms\d+\.)?RichEdit",RegexOptions.IgnoreCase);
  }
  static void CheckArea(View v,Point p){
   var el=AutomationElement.FromPoint(new System.Windows.Point(p.X,p.Y));
@@ -73,7 +73,7 @@ partial class Hands{
   if(v.Name=="calculator"&&el.Current.ControlType==ControlType.Button&&Regex.IsMatch(el.Current.AutomationId,@"^(num[0-9]|plus|minus|multiply|divide|equal|clear|decimalSeparator)Button$"))return;
   if(v.Name=="notepad"&&Editor(el))return;
   if(v.Name=="paint"&&(el.Current.ClassName=="MSPaintView"||el.Current.AutomationId=="Canvas"))return;
-  throw new UnauthorizedAccessException();
+  throw new UnauthorizedAccessException("Unsupported editor or canvas");
  }
  static AutomationElement Focus(View v){
   var el=AutomationElement.FocusedElement;

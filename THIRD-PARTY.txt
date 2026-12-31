@@ -1,4 +1,5 @@
 NAIKA - bundled components in Windows release builds
+Four audio reference clips were synthesized during CI by eSpeak NG (https://github.com/espeak-ng/espeak-ng), with SoX resampling. Neither tool is distributed.
 
 whisper.cpp / ggml 4979e04f5dcaccb36057e059bbaed8a2f5288315
 https://github.com/ggml-org/whisper.cpp

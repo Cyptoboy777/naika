@@ -37,6 +37,7 @@ static class DesktopTest {
     }
     edit.Focus();Application.DoEvents();
     Action<string> run=cmd=>{
+     log("Fixture input: "+cmd.Split(' ')[0]);
      Await(Task.Run(()=>h.Interact(view,Gesture.Parse(cmd),g,g.Ticket)));
      for(int i=0;i<10;i++){Application.DoEvents();Thread.Sleep(8);}
     };
@@ -52,7 +53,7 @@ static class DesktopTest {
     run("drag 35 60 65 60");
     if(drags<1||downs!=2||ups!=2)throw new InvalidOperationException("drag not observed");
     log("Desktop fixture: drag and release received");
-   }catch(Exception e){log("Desktop fixture incomplete: "+e.GetType().Name+" "+e.Message);}
+   }catch(Exception e){log("Desktop fixture incomplete: "+e.GetType().Name+" "+e.Message+" at "+e.StackTrace.Split('\n')[0]);}
    finally{g.Stop(true);h.Watched=null;f.Close();}
   }
  }

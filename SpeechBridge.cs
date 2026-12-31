@@ -39,7 +39,7 @@ class Whisper : IDisposable {
  public void Dispose(){if(root==null)return;try{File.Delete(Path.Combine(root,"ears.exe"));File.Delete(Path.Combine(root,"voice.bin"));Directory.Delete(root);}catch(IOException){}catch(UnauthorizedAccessException){}}
 }
 partial class App{
- readonly Ear ear=new Ear();readonly Whisper whisper=new Whisper();Capture capture;
+ readonly Ear ear=new Ear(),baseline=Ear.BuiltIn();readonly Whisper whisper=new Whisper();Capture capture;
  ComboBox mode;int learn=-1;bool decoding;DateTime awake;CancellationTokenSource audio;
  bool Live {get{return capture!=null||voice.On;}}
  void AudioPanel(){
@@ -96,10 +96,11 @@ partial class App{
    var frames=Ear.Encode(pcm);
    if(learn>=0){ear.Learn(vault,learn,frames);EndAudio();state.Text="Voice phrase saved";return;}
    string s=ear.Match(frames);
+   if(s==""&&mode.SelectedIndex>=2)s=baseline.Match(frames);
    if(s=="stop"||(s=="lock privacy"&&mode.SelectedIndex==0)){Act(s);return;}
    if(decoding)return;
    bool direct=voice.Pushing||voice.Hold||DateTime.UtcNow<awake;
-   if(mode.SelectedIndex>=2){
+   if(mode.SelectedIndex>=2&&s!="time"){
     decoding=true;var lang=new[]{"te","en","auto"}[mode.SelectedIndex-2];state.Text="Recognizing locally";
     try{s=await Task.Run(()=>whisper.Read(pcm,lang,t),t);}finally{decoding=false;}
    }
