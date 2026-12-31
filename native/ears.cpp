@@ -18,16 +18,16 @@ int main(int argc,char** argv){
  auto c=whisper_context_default_params();c.use_gpu=false;
  auto ctx=whisper_init_from_file_with_params("voice.bin",c);
  if(!ctx)return 5;
- auto p=whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
+ auto p=whisper_full_default_params(mixed?WHISPER_SAMPLING_BEAM_SEARCH:WHISPER_SAMPLING_GREEDY);
  p.language=mixed?"te":argv[1];p.translate=false;p.no_context=true;p.no_timestamps=true;
  p.n_threads=4;p.print_progress=false;p.print_realtime=false;p.print_timestamps=false;
  p.single_segment=true;p.temperature_inc=0;p.max_tokens=220;
  if(mixed){
-  // Telugu language prior, with an example of script switching, never a command list.
-  p.initial_prompt="\xe0\xb0\x87\xe0\xb0\xa6\xe0\xb0\xbf Telugu and English conversation.";
+  // Retain the full encoder window. Shortened contexts can distort speech.
+  p.beam_search.beam_size=4;
+  p.max_tokens=40+int(pcm.size()/1200);
+  p.initial_prompt=u8"ఇది తెలుగు సంభాషణ. మాట్లాడినది తెలుగులోనే రాయండి.";
  }
- if(pcm.size()<144000)p.audio_ctx=512;
- else if(pcm.size()<290000)p.audio_ctx=1024;
  int result=whisper_full(ctx,p,pcm.data(),(int)pcm.size());
  if(!result)for(int i=0;i<whisper_full_n_segments(ctx);i++){
   if(whisper_full_get_segment_no_speech_prob(ctx,i)<0.65f)fputs(whisper_full_get_segment_text(ctx,i),stdout);

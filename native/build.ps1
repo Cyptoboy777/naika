@@ -9,7 +9,7 @@ try {
   git -C upstream checkout --detach FETCH_HEAD
  }
  if((git -C upstream rev-parse HEAD) -ne $rev -or (git -C upstream status --porcelain)){throw 'Unexpected source'}
- cmake -S . -B out -A x64
+ cmake -S . -B out -A x64 -DCMAKE_CXX_FLAGS="/utf-8"
  if($LASTEXITCODE){throw 'CMake failed'}
  cmake --build out --config Release --target ears --parallel 4
  if($LASTEXITCODE){throw 'Native build failed'}
