@@ -1,0 +1,11 @@
+# Preview security boundary
+
+Use synthetic content only. Keep control and microphone off except when needed. This build trusts the current Windows account, local operating system, installed speech engine and default browser. Same-user malware, hostile local services, audio impersonation and a compromised OS are outside its protection. Voice does not authenticate identity. Background audio may trigger local commands.
+
+Fixed command names only. No shell scripts, global input injection, screenshot capture, clipboard, browser credential store, arbitrary paths, page scraping or execution of model responses. Window counting can reveal application activity. Key, note and preference files use Windows current-user DPAPI in %LOCALAPPDATA%\NaikaPreview. Plaintext exists in process memory. Path checks are not a defense against a malicious same-user race. Clear data deletes known app records after confirmation, not backups, browser history or remote records. Lock privacy clears visible content and revokes ordinary control. It does not erase the vault or authenticate Resume.
+
+Only explicit asks and searches have outbound routes. The destination and text appear in a confirmation with a 45-second acceptance window. HTTP redirects, proxy use and cookies are disabled in the provider client. Browser searches use the user's own browser settings. Sensitive-pattern rejection cannot reliably identify all secrets or personal information. Do not submit any. Third-party pricing, retention, browser extensions and local model network use remain outside the application.
+
+F8 runs on a dedicated message thread. Cancellation invalidates the action ticket and cancels pending HTTP where supported. An operation already inside the gate may complete before cancellation takes effect. STOP cannot reverse writes, recall sent requests or close launched applications. It does not guarantee immediate audio interruption. Voice STOP only works while recognition is active. Use F8 or STOP and verify the stopped state. No keys or mouse buttons are held. Privacy lock and STOP are not Windows session locks.
+
+Report issues privately to the repository owner without including keys, notes or personal data. No telemetry or crash uploads.
