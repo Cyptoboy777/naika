@@ -138,11 +138,11 @@ partial class App:Form {
   if(gate.Stopped||busy)return;
   busy=true;var t=gate.Ticket;voice.Silence();state.Text="Planning • "+j;
   try{
-   if(j==Job.Find&&hands.Watched==null){state.Text="Choose Local vision and Watch window first";return;}
-   if(j==Job.Input||j==Job.Find){
+   if((j==Job.Find||j==Job.Locate)&&hands.Watched==null){state.Text="Choose Local vision and Watch window first";return;}
+   if(j==Job.Input||j==Job.Find||j==Job.Locate){
     try{Agent.Local(input);}catch(FormatException){state.Text="Unsupported input • see Commands";return;}
    }
-   if(j==Job.Find||j==Job.Input||j==Job.Unknown||j==Job.Plan||j==Job.Window||j==Job.Type||j==Job.CalcKey||Agent.Multi(input)){
+   if(j==Job.Locate||j==Job.Find||j==Job.Input||j==Job.Unknown||j==Job.Plan||j==Job.Window||j==Job.Type||j==Job.CalcKey||Agent.Multi(input)){
     await RunGoal(input,j==Job.Plan?data:input,t);return;
    }
    int i=providers.SelectedIndex;string m=model.Text;DateTime until=DateTime.MinValue;

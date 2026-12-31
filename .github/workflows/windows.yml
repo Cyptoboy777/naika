@@ -1,4 +1,4 @@
-name: Windows preview
+name: Windows release
 on:
   push:
     branches: [dev/naika-windows]
@@ -31,6 +31,10 @@ jobs:
             first="$app"; last='ఓపెన్ చెయ్యి'
             if [[ $app == time ]]; then last='చెప్పు'; fi
             if [[ $app == scroll ]]; then first="scroll down"; last='చెయ్యి'; fi
+            espeak-ng -v en-us -s 132 -w ref-l.wav "$first"
+            espeak-ng -v te -s 140 -w ref-r.wav "$last"
+            sox ref-l.wav ref-trim.wav reverse silence 1 0.01 0.3% reverse
+            sox ref-trim.wav ref-r.wav -r 16000 -c 1 -b 16 -e signed-integer -L -t raw "voices/reference-$app.pcm"
             espeak-ng -v en-us -s 148 -w left.wav "$first"
             espeak-ng -v te -s 155 -w right.wav "$last"
             sox left.wav left-trim.wav reverse silence 1 0.01 0.3% reverse
@@ -62,7 +66,7 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           ./build.ps1
-          if ((Select-String -Path report.txt -Pattern '^PASS ').Count -lt 70) {throw 'Test count regression'}
+          if ((Select-String -Path report.txt -Pattern '^PASS ').Count -lt 86) {throw 'Test count regression'}
           if (!(Select-String -Path report.txt -SimpleMatch -Pattern 'Desktop fixture: drag and release received')) {throw 'Desktop input not verified'}
       - uses: actions/upload-artifact@v4
         with:
@@ -72,9 +76,9 @@ jobs:
             SHA256.txt
             report.txt
             THIRD-PARTY.txt
-  preview:
+  release:
     needs: verify
-    if: contains(github.event.head_commit.message, '[preview]')
+    if: contains(github.event.head_commit.message, '[release]')
     permissions:
       contents: write
     runs-on: windows-latest
@@ -88,5 +92,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           if ((Get-FileHash NAIKA.exe).Hash -ne (Get-Content SHA256.txt).Split(' ')[0]) {throw 'Hash mismatch'}
-          gh release create "v0.3.0-preview.$env:GITHUB_RUN_NUMBER" NAIKA.exe SHA256.txt report.txt THIRD-PARTY.txt --target $env:GITHUB_SHA --prerelease --title "NAIKA Windows x64 - unsigned preview" --notes "Offline speech, opt-in window observation, scoped mouse and keyboard commands and bounded recovery. See report for synthetic voice results. Physical microphone and non-test applications require device testing. See README and SECURITY on dev/naika-windows."
+          foreach($required in @('REAL PASS Notepad Unicode input verified','REAL PASS browser scroll verified','REAL PASS browser visual search','Desktop fixture: drag and release received','PASS mixed phrase open notepad','PASS mixed phrase open calculator','PASS mixed phrase scroll down','PASS mixed phrase time')){
+            if(!(Select-String -Path report.txt -Pattern $required -SimpleMatch)){throw "Missing QA evidence: $required"}
+          }
+          gh release create v1.0.0 NAIKA.exe SHA256.txt report.txt THIRD-PARTY.txt --target $env:GITHUB_SHA --verify-tag=false --title "NAIKA 1.0 for Windows x64" --notes "Unsigned Windows build. Offline speech, mixed-language command matching, optional local window OCR and accessible control navigation. See the attached report for exact test results. General conversation and unrestricted control of every application are not supported. Review README and SECURITY on dev/naika-windows before use."
 

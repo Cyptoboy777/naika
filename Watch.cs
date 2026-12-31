@@ -94,7 +94,7 @@ partial class App {
   visual=Add(new CheckBox(),"Local vision",438,580,298,29);
   watchBtn=Btn("Watch window",437,616,151,ToggleWatch);
   Btn("Commands",596,616,140,()=>MessageBox.Show(this,
-   "Choose Watch window and switch to your target within four seconds. Use voice or type a command. For typed commands the target must regain focus during the countdown.\n\nCalculator: move 40 60, click 40 60, press 7+5=\nNotepad: click 40 60, drag 20 50 70 50, key ctrl+a, key right, key end, write Hello\nPaint canvas: move, click, drag with percentages\nBrowser: key ctrl+tab, key pageup, key pagedown, next tab, previous tab, scroll down\n\nCoordinates are percentages of the client area. Only supported controls receive input. F8 stops work. Check Local vision before Watch to enable local OCR. Find TEXT looks for a label in up to six views. Keep private content out of the watched window.","NAIKA tools"));
+   "Choose Watch window and switch to your target within four seconds. Use voice or type a command. For typed commands the target must regain focus during the countdown.\n\nCalculator: move 40 60, click 40 60, press 7+5=\nNotepad: click 40 60, drag 20 50 70 50, key ctrl+a, key right, key end, write Hello\nPaint canvas: move, click, drag with percentages\nBrowser: key ctrl+tab, key pageup, key pagedown, next tab, previous tab, scroll down\n\nCoordinates are percentages of the client area. Only supported controls receive input. F8 stops work. Check Local vision before Watch to enable local OCR. Find TEXT searches six views. Point to LABEL moves to one matching button or link. Select tab LABEL switches to a matching accessible tab. Keep private content out of the watched window.","NAIKA tools"));
   watchStatus=Add(new Label(),"Window watch off • local only",22,651,710,26);watchStatus.ForeColor=mint;
  }
  void DropWatch(){
@@ -142,7 +142,7 @@ partial class App {
     if(v!=hands.Watched||t.IsCancellationRequested)return;
     v.LastState=x.State;
     if(x.State=="protected"){DropWatch();state.Text="Sensitive screen • watch ended";return;}
-    text="Vision "+x.State+" • "+x.Words+" words • "+text;
+    text=x.Source+" "+x.State+" • "+x.Words+" words • "+text;
    }
    if(text!=v.Summary)v.Changes++;
    v.Summary=text;

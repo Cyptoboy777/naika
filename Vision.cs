@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Drawing.Imaging;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -13,6 +14,7 @@ using Windows.Storage.Streams;
 
 class Insight {
  public string State;
+ public string Source="OCR";
  public bool Found;
  public int Words;
  public bool Ready { get {return State=="ready"||State=="no text";} }
@@ -49,6 +51,23 @@ partial class Hands {
    }finally{op.Close();}
   }
  }
+ static Insight AccessibleLabels(AutomationElement root,string goal,CancellationToken t){
+  var visible=root.FindAll(TreeScope.Descendants,new OrCondition(
+    new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text),
+    new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Hyperlink),
+    new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button)));
+  var lines=new System.Text.StringBuilder();
+  var window=root.Current.BoundingRectangle;
+  foreach(AutomationElement item in visible){
+   t.ThrowIfCancellationRequested();
+   if(lines.Length>=6000)break;
+   if(item.Current.IsPassword||item.Current.IsOffscreen||!item.Current.BoundingRectangle.IntersectsWith(window))continue;
+   var label=item.Current.Name;
+   if(!string.IsNullOrWhiteSpace(label)&&label.Length<250)lines.Append(label).Append(' ');
+  }
+  var insight=Insight.Analyze(lines.ToString(),goal);
+  insight.Source="accessible labels";return insight;
+ }
  public Insight See(View v,string goal,CancellationToken t){
   visionLock.Wait(t);
   try{
@@ -62,12 +81,18 @@ partial class Hands {
     if(Watched!=v||!v.Current()||GetForegroundWindow()!=v.Window)return new Insight{State="paused"};
     using(var g=Graphics.FromImage(full)){
      var h=g.GetHdc();
-     try{if(!PrintWindow(v.Window,h,3))return new Insight{State="unavailable"};}finally{g.ReleaseHdc(h);}
+     try{if(!PrintWindow(v.Window,h,3))return AccessibleLabels(root,goal,t);}finally{g.ReleaseHdc(h);}
     }
     if(Watched!=v||GetForegroundWindow()!=v.Window||!v.Current())return new Insight{State="paused"};
     double scale=Math.Min(1.0,1600.0/Math.Max(full.Width,full.Height));
     using(var small=new Bitmap(full,(int)(scale*full.Width),(int)(scale*full.Height))){
-     var result=Insight.Analyze(Recognize(small,t),goal);
+     Insight result;
+     try{result=Insight.Analyze(Recognize(small,t),goal);}
+     catch(Exception ex){
+      if(!(ex is COMException||ex is NotSupportedException||ex is TypeLoadException||ex is FileNotFoundException))throw;
+      result=AccessibleLabels(root,goal,t);
+     }
+     if(result.Words==0)result=AccessibleLabels(root,goal,t);
      if(Watched!=v||!v.Current()||GetForegroundWindow()!=v.Window)return new Insight{State="paused"};
      return result;
     }
@@ -89,7 +114,7 @@ partial class Hands {
   if(v==null||!v.Vision||string.IsNullOrWhiteSpace(goal)||goal.Length>80||Planner.Sensitive(goal))throw new UnauthorizedAccessException();
   for(int page=0;page<=5;page++){
    var result=await ReadyView(v,goal,t).ConfigureAwait(false);
-   if(result.Found)return "Found on screen • page "+(page+1);
+   if(result.Found)return "Found via "+result.Source+" • page "+(page+1);
    if(page==5)break;
    bool advanced=await Task.Run(()=>Advance(v,gate,t),t).ConfigureAwait(false);
    if(!advanced)break;

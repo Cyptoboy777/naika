@@ -45,7 +45,7 @@ static class LiveTests{
       Thread.Sleep(700);
       try{
        var before=hands.See(v,"public test",CancellationToken.None);
-       log("Vision initial "+before.State+" words "+before.Words+" heading "+before.Found);
+       log("Vision initial "+before.Source+" "+before.State+" words "+before.Words+" heading "+before.Found);
        var found=hands.FindOnScreen(v,"Mountain Sunrise",gate,gate.Ticket).GetAwaiter().GetResult();
        log("REAL PASS browser visual search "+found);
       }catch(Exception e){log("Vision diagnostic "+e.GetType().Name+" "+e.Message+" "+e.StackTrace.Split('\n')[0]);}

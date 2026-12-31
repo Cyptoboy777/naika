@@ -10,6 +10,9 @@ if(Test-Path native/voice.bin){
    $resources+="/resource:voices/$lang-$word-135.pcm,$lang-$word.pcm"
   }
  }
+ foreach($phrase in 'notepad','calculator','time','scroll'){
+  $resources+="/resource:voices/reference-$phrase.pcm,mixed-$phrase.pcm"
+ }
  $resources+=@('/resource:native/voice.bin,voice.bin','/resource:native/ears.exe,ears.exe')
 }
 $md="$env:WINDIR\System32\WinMetadata"

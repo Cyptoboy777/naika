@@ -39,14 +39,14 @@ class Whisper : IDisposable {
  public void Dispose(){if(root==null)return;try{File.Delete(Path.Combine(root,"ears.exe"));File.Delete(Path.Combine(root,"voice.bin"));Directory.Delete(root);}catch(IOException){}catch(UnauthorizedAccessException){}}
 }
 partial class App{
- readonly Ear ear=new Ear(),baseline=Ear.BuiltIn();readonly Whisper whisper=new Whisper();Capture capture;
+ readonly Ear ear=new Ear(),baseline=Ear.BuiltIn(),mixedPhrases=Ear.MixedPhrases();readonly Whisper whisper=new Whisper();Capture capture;
  ComboBox mode;int learn=-1;bool decoding;DateTime awake;CancellationTokenSource audio;
  bool Live {get{return capture!=null||voice.On;}}
  void AudioPanel(){
   ear.Load(vault);
   mode=Add(new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList},"",22,620,182,29);
   mode.Items.AddRange(new[]{"Personal phrases","Windows English"});
-  if(Whisper.Available)mode.Items.AddRange(new[]{"Whisper • తెలుగు","Whisper • English","Whisper • Auto"});
+  if(Whisper.Available)mode.Items.AddRange(new[]{"Whisper • తెలుగు","Whisper • English","Mixed • Auto"});
   mode.SelectedIndex=Whisper.Available?4:ear.Bank.Count>0?0:1;
   Btn("Teach voice",212,615,118,Teach);
   Btn("Privacy",338,615,70,()=>Process.Start("ms-settings:privacy-microphone"));
@@ -100,7 +100,8 @@ partial class App{
    if(s=="stop"||(s=="lock privacy"&&mode.SelectedIndex==0)){Act(s);return;}
    if(decoding)return;
    bool direct=voice.Pushing||voice.Hold||DateTime.UtcNow<awake;
-   if(mode.SelectedIndex>=2&&s!="time"){
+   if(s==""&&direct&&mode.SelectedIndex>=2)s=mixedPhrases.Match(frames);
+   if(mode.SelectedIndex>=2&&s==""){
     decoding=true;var lang=new[]{"te","en","auto"}[mode.SelectedIndex-2];state.Text="Recognizing locally";
     try{s=await Task.Run(()=>whisper.Read(pcm,lang,t),t);}finally{decoding=false;}
    }

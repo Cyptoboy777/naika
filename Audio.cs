@@ -111,6 +111,22 @@ class Ear {
    v.Write("phrase"+slot,Convert.ToBase64String(buf.ToArray()));Bank[slot]=frames;
   }
  }
+ public static Ear MixedPhrases(){
+  var result=new Ear();
+  string[] labels={"notepad","calculator","time","scroll"};
+  string[] actions={"open notepad","open calculator","time","scroll down"};
+  for(int j=0;j<labels.Length;j++){
+   using(var stream=typeof(Ear).Assembly.GetManifestResourceStream("mixed-"+labels[j]+".pcm")){
+    if(stream==null)continue;
+    using(var reader=new BinaryReader(stream)){
+     byte[] b=reader.ReadBytes((int)stream.Length);
+     var pcm=new short[b.Length/2];Buffer.BlockCopy(b,0,pcm,0,b.Length);
+     result.Bank[2*Array.IndexOf(Commands,actions[j])]=Encode(pcm);
+    }
+   }
+  }
+  return result;
+ }
  public static Ear BuiltIn(){
   var result=new Ear();
   for(int i=2;i<=5;i++){

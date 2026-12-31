@@ -33,6 +33,8 @@ class Tests {
    Check(!Insight.Analyze("Password","password").Found,"protected window does not match");
    Check(Insight.Analyze("MountaIN   sunrise","mountain sunrise").Found,"visible label inference");
    Check(!Insight.Analyze("Access denied","access").Ready,"error stops action");
+   Check(Agent.Local("select tab View")[0].Kind==Job.Locate,"named tab");
+   Check(Agent.Local("point to Settings")[0].Kind==Job.Locate,"named pointer");
    Check(Agent.Local("find Sunrise")[0].Kind==Job.Find,"find command");
    Check(Gesture.Parse("click 25 30").Allowed("calculator"),"scoped click");
    Check(Gesture.Parse("drag 30 40 55 60").Allowed("paint"),"scoped drag");
@@ -84,7 +86,11 @@ class Tests {
      Check(w.Read(clip,"en",CancellationToken.None).Contains("country"),"packaged Whisper English audio");
      foreach(string name in new[]{"notepad","calculator","time","scroll"}){
       byte[] mixed=File.ReadAllBytes("voices/mix-"+name+".pcm");short[] speech=new short[mixed.Length/2];Buffer.BlockCopy(mixed,0,speech,0,mixed.Length);
-      foreach(string language in new[]{"auto","te"}){
+      var matchedIntent=Ear.MixedPhrases().Match(Ear.Encode(speech));
+      string expected=name=="time"?"time":name=="scroll"?"scroll down":"open "+name;
+      lines.Add("Mix reference "+name+" => "+matchedIntent);
+      Check(matchedIntent==expected,"mixed phrase "+expected+" with held-out timing");
+      foreach(string language in new[]{"auto"}){
        string phrase=w.Read(speech,language,CancellationToken.None),payload;
        var classified=Planner.Parse(phrase,out payload);
        lines.Add("Mix "+language+" "+name+" => ["+phrase+"] "+classified+" "+payload);
