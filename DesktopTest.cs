@@ -18,7 +18,10 @@ static class DesktopTest {
   if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true"||Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return;
   using(var f=new Form{Text="NAIKA synthetic test",Width=500,Height=300,StartPosition=FormStartPosition.CenterScreen})
   using(var edit=new RichTextBox{Dock=DockStyle.Fill}){
-   f.Controls.Add(edit);f.Show();f.Activate();edit.Focus();
+   f.Controls.Add(edit);f.TopMost=true;f.Show();f.Activate();edit.Focus();
+   for(int n=0;n<40&&Form.ActiveForm!=f;n++){
+    f.BringToFront();f.Activate();edit.Focus();Application.DoEvents();Thread.Sleep(50);
+   }
    int downs=0,ups=0,drags=0;edit.MouseDown+=(o,e)=>downs++;edit.MouseUp+=(o,e)=>ups++;
    edit.MouseMove+=(o,e)=>{if(e.Button==MouseButtons.Left)drags++;};
    for(int i=0;i<25;i++){Application.DoEvents();Thread.Sleep(10);}

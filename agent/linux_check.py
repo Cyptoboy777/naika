@@ -20,6 +20,20 @@ def check():
         if "4827" not in answer.replace(",", ""):
             raise RuntimeError("Summary did not preserve the quantity")
         print("E2E local Ollama file summary:", answer)
+        # A second task goes through the unrestricted planner and assessor, not the shortcut.
+        seen = []
+        def read_only(name, details, image):
+            if name != "read_text":
+                return False
+            seen.append(name)
+            return True
+        worker = Agent(Settings(local_model="qwen2.5:1.5b"), drive, read_only, Event(), print, lambda _:None)
+        result = worker.run("Call the read_text tool once with path shipping.txt. "
+                            "Return the number of cartons from the file as digits only. "
+                            "Once the result is visible, the task is done.")
+        if not seen or "4827" not in result.replace(",", ""):
+            raise RuntimeError("Live planner did not retrieve the file value")
+        print("E2E Ollama planner to executor to assessor verified")
         for language,code in [("python","print(6*7)"), ("sh","echo $((6*7))")]:
             result = task().tools.call("run_code", {"language":language,"code":code})
             if result["exit"] or result["output"].strip()!="42":

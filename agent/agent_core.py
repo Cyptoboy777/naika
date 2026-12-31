@@ -14,12 +14,14 @@ language, including Telugu-English. Base claims on observed results."""
 PLAN = POLICY + """
 Plan atomic verifiable actions. Call exactly ONE available function for the next
 step, or return only JSON {"answer":"final response"} for direct questions or
-a completed task. Consider failed observations and change approach. Summarize
+a completed task. If you must encode a tool in JSON use {"name":"tool_name","arguments":{}}.
+Consider failed observations and change approach. Summarize
 files from the retrieved content. Do not claim success from a failed result."""
 ASSESS = POLICY + """
 Verify the latest action from evidence. Return only JSON with string fields
 status (done, continue, replan or uncertain), reason and answer. Use done only
-for a completed goal and provide a full answer. Input dispatch alone does not
+for a completed goal and provide a full answer. For a successful read that answers the
+question, return {"status":"done","reason":"read verified","answer":"the requested value"}. Input dispatch alone does not
 verify a GUI change. Never repeat a mutation with an uncertain outcome."""
 
 
@@ -42,7 +44,10 @@ def plan_from(message):
         call = calls[0]["function"]
         args = call["arguments"]
         return call["name"], json.loads(args) if isinstance(args, str) else args
-    answer = obj(message["content"])["answer"]
+    payload = obj(message["content"])
+    if "name" in payload and "arguments" in payload:
+        return payload["name"], payload["arguments"]
+    answer = payload["answer"]
     if not isinstance(answer, str):
         raise ValueError("Invalid final answer")
     return None, answer
