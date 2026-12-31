@@ -111,6 +111,25 @@ class Ear {
    v.Write("phrase"+slot,Convert.ToBase64String(buf.ToArray()));Bank[slot]=frames;
   }
  }
+ public static double[][] SpeechFrames(short[] pcm){
+  // Drop non-speech frames before aligning short phrases. Smooth within 45 ms.
+  var raw=Encode(pcm);var active=new List<double[]>();
+  for(int i=0;i<raw.Length;i++){
+   double power=0;
+   for(int j=i*240;j<i*240+400;j++)power+=pcm[j]*(double)pcm[j];
+   if(power<400*65*65)continue;
+   active.Add(raw[i]);
+  }
+  var result=new List<double[]>();
+  for(int i=0;i<active.Count;i++){
+   var v=new double[20];
+   for(int j=Math.Max(0,i-1);j<=Math.Min(active.Count-1,i+1);j++)
+    for(int k=0;k<v.Length;k++)v[k]+=active[j][k];
+   var norm=Math.Sqrt(v.Sum(x=>x*x));
+   if(norm>0.1)result.Add(v.Select(x=>x/norm).ToArray());
+  }
+  return result.ToArray();
+ }
  public static Ear MixedPhrases(){
   var result=new Ear();
   string[] labels={"notepad","calculator","time","scroll"};
@@ -121,7 +140,7 @@ class Ear {
     using(var reader=new BinaryReader(stream)){
      byte[] b=reader.ReadBytes((int)stream.Length);
      var pcm=new short[b.Length/2];Buffer.BlockCopy(b,0,pcm,0,b.Length);
-     result.Bank[2*Array.IndexOf(Commands,actions[j])]=Encode(pcm);
+     result.Bank[2*Array.IndexOf(Commands,actions[j])]=SpeechFrames(pcm);
     }
    }
   }

@@ -100,7 +100,7 @@ partial class App{
    if(s=="stop"||(s=="lock privacy"&&mode.SelectedIndex==0)){Act(s);return;}
    if(decoding)return;
    bool direct=voice.Pushing||voice.Hold||DateTime.UtcNow<awake;
-   if(s==""&&direct&&mode.SelectedIndex>=2)s=mixedPhrases.Match(frames);
+   if(s==""&&direct&&mode.SelectedIndex>=2)s=mixedPhrases.Match(Ear.SpeechFrames(pcm));
    if(mode.SelectedIndex>=2&&s==""){
     decoding=true;var lang=new[]{"te","en","auto"}[mode.SelectedIndex-2];state.Text="Recognizing locally";
     try{s=await Task.Run(()=>whisper.Read(pcm,lang,t),t);}finally{decoding=false;}

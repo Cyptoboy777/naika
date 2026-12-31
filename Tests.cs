@@ -84,9 +84,14 @@ class Tests {
      var bytes=File.ReadAllBytes("native/upstream/samples/jfk.wav");
      short[] clip=new short[bytes.Length/2];Buffer.BlockCopy(bytes,0,clip,0,clip.Length*2);
      Check(w.Read(clip,"en",CancellationToken.None).Contains("country"),"packaged Whisper English audio");
+     Check(Ear.MixedPhrases().Match(Ear.SpeechFrames(new short[16000]))=="","ignore silence");
+     Check(Ear.MixedPhrases().Match(Ear.SpeechFrames(tone(470)))=="","ignore sustained tone");
      foreach(string name in new[]{"notepad","calculator","time","scroll"}){
       byte[] mixed=File.ReadAllBytes("voices/mix-"+name+".pcm");short[] speech=new short[mixed.Length/2];Buffer.BlockCopy(mixed,0,speech,0,mixed.Length);
-      var matchedIntent=Ear.MixedPhrases().Match(Ear.Encode(speech));
+      var phraseBank=Ear.MixedPhrases();
+      var clean=Ear.SpeechFrames(speech);
+      var matchedIntent=phraseBank.Match(clean);
+      lines.Add("DTW costs "+name+" "+string.Join(", ",phraseBank.Bank.Select(x=>Ear.Commands[x.Key/2]+"="+Ear.Distance(clean,x.Value).ToString("F3"))));
       string expected=name=="time"?"time":name=="scroll"?"scroll down":"open "+name;
       lines.Add("Mix reference "+name+" => "+matchedIntent);
       Check(matchedIntent==expected,"mixed phrase "+expected+" with held-out timing");
