@@ -33,9 +33,9 @@ partial class App:Form {
  }
  bool Yes(string s){return MessageBox.Show(this,s,"NAIKA   /   Permission",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;}
  public App(Vault v){
-  vault=v;Text="NAIKA    /    Windows • 1.0";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
+  vault=v;Text="NAIKA    /    Windows • 1.1";Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(13,18,31);ForeColor=Color.WhiteSmoke;
   ClientSize=new Size(760,685);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;AutoScroll=true;
-  Add(new Label(),"N A I K A     /     03",22,12,190,32).ForeColor=mint;
+  Add(new Label(),"N A I K A     /     1.1",22,12,190,32).ForeColor=mint;
   Btn("Mini",219,11,65,Toggle);
   Btn("STOP   F8",293,11,115,StopNow).BackColor=Color.FromArgb(193,46,70);
   state=Add(new Label(),"Starting",22,49,390,30);state.ForeColor=mint;
@@ -49,13 +49,18 @@ partial class App:Form {
   control=Btn("Control off",22,301,184,()=>{
    if(gate.Control){Lock();return;}
    var t=gate.Ticket;
-   if(!gate.Stopped&&Yes("Allow Calculator buttons, Notepad typing, browser tabs and scrolling, window management, local notes and workspace for this profile? Searches still require approval. Lock privacy revokes this.")&&!t.IsCancellationRequested){vault.Write("control","v2");gate.Control=true;}
+   if(!gate.Stopped&&Yes("Allow opening Settings and File Explorer, Calculator buttons, Notepad typing, browser tabs and scrolling, window management, local notes and workspace for this profile? Searches still require approval. Lock privacy revokes this.")&&!t.IsCancellationRequested){vault.Write("control","v3");gate.Control=true;}
   });
   Btn("Lock privacy",214,301,194,Lock);
   cmd=Add(new TextBox(),"",22,351,290,30);
   var run=Btn("Run",320,346,88,()=>{string s=cmd.Text;cmd.Clear();Act(s);});
   cmd.KeyDown+=(o,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;run.PerformClick();}};
-  output=Add(new TextBox{Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical},"Try “open calculator then press 7+5=” or “open notepad then type Hello”. Use Do for a model plan.",22,393,386,140);
+  output=Add(new TextBox{Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.None},"నమస్తే! Ask me a question or try “open calculator then press 7+5=”.",22,106,386,108);
+  output.ForeColor=mint;
+  Add(new Label(),"NAIKA   /   REPLY",22,78,210,25);
+  Btn("Ask",320,388,88,()=>{var question=cmd.Text.Trim();if(question.Length>0){cmd.Clear();Act("ask "+question);}});
+  Add(new Label(),"Ask for answers   •   Run for commands",22,390,295,30);
+  Add(new Label(),"Hold to talk or say “Hey Naika”.\r\nUse “do” for an AI plan. Review each step.\r\nF8 stops active tasks.",22,438,380,86);
   sound=Add(new CheckBox{Checked=true},"Speak",22,545,94,31);rate=Add(new NumericUpDown{Minimum=-6,Maximum=6},"0",174,548,60,28);
   Add(new Label(),"Rate",128,545,46,30);Btn("Clear data",265,544,143,ClearData);
   stats=Add(new Label(),"",22,582,384,27);
@@ -77,11 +82,11 @@ partial class App:Form {
   tray.DoubleClick+=(o,e)=>{Show();WindowState=FormWindowState.Normal;Activate();};
   Resize+=(o,e)=>{if(WindowState==FormWindowState.Minimized){if(Live)Mic(false);DropWatch();Hide();}};
   clock=new System.Windows.Forms.Timer{Interval=80};
-  clock.Tick+=(o,e)=>{tick++;if(tick%15==0)PollWindow();Invalidate(new Rectangle(25,80,380,144));if(tick%6==0){
+  clock.Tick+=(o,e)=>{tick++;if(tick%15==0)PollWindow();if(tick%6==0){
    stats.Text="F8 "+(armed?"registered":"unavailable")+"     •     "+Environment.WorkingSet/1048576+" MB     •     "+(gate.Control?"Control allowed":"Control off");
    control.Text=gate.Control?"Revoke control":"Allow control";resume.Enabled=armed&&gate.Stopped;
   }};
-  AudioPanel();WatchPanel();gate.Control=vault.Read("control")=="v2";gate.Stop(false);
+  AudioPanel();WatchPanel();gate.Control=vault.Read("control")=="v3";gate.Stop(false);
   var startup=gate.Ticket;
   Shown+=(o,e)=>{tray.Visible=true;clock.Start();Brake.Watch(StopNow,ok=>Post(()=>{armed=ok;if(ok&&!stoppedByUser&&startup==gate.Ticket){gate.Resume();state.Text="Ready";}else if(ok){state.Text="Stopped";}else state.Text="F8 unavailable • close conflict and restart";}));};
   FormClosing+=(o,e)=>{clock.Stop();DropWatch();gate.Stop(false);voice.Silence();EndAudio();whisper.Dispose();tray.Visible=false;tray.Dispose();};
@@ -91,14 +96,7 @@ partial class App:Form {
   if(!gate.Stopped&&key.TextLength>0){vault.Write("api"+i,key.Text.Trim());key.Clear();state.Text="Key saved for "+Router.Names[i];}
  }
  void Toggle(){DropWatch();mini=!mini;AutoScroll=!mini;ClientSize=mini?new Size(426,343):new Size(760,685);TopMost=mini;}
- protected override void OnPaint(PaintEventArgs e){
-  base.OnPaint(e);var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
-  for(int i=0;i<9;i++){
-   float r=41+i*2+(float)Math.Sin(tick*.09+i*.28)*5+voice.Level*.09f;
-   using(var p=new Pen(Color.FromArgb(240-i*22,gate.Stopped?Color.Salmon:mint),1.8f))g.DrawEllipse(p,215-r,151-r,2*r,2*r);
-  }
-  for(int i=-20;i<=20;i++){if(Math.Abs(i)<8)continue;float h=2+voice.Level*.28f*(float)Math.Abs(Math.Cos(tick*.4+i));using(var p=new Pen(mint,3))g.DrawLine(p,215+i*9,151-h,215+i*9,151+h);}
- }
+ internal string ReplyForTest {get{return output.Text;}}
  void Post(Action a){try{BeginInvoke(a);}catch(InvalidOperationException){}}
  async void FinishHold(){
   var t=gate.Ticket;
@@ -119,7 +117,7 @@ partial class App:Form {
  void StopNow(){
   stoppedByUser=true;
   gate.Stop(false);voice.Silence();
-  Post(()=>{if(gate.Stopped){DropWatch();Mic(false);state.Text="Stopped • click Resume to allow new work";}});
+  Post(()=>{if(gate.Stopped){DropWatch();Mic(false);output.Clear();state.Text="Stopped • click Resume to allow new work";}});
  }
  void Lock(){
   gate.Stop(true);StopNow();cmd.Clear();output.Clear();note.Clear();key.Clear();history.Items.Clear();vault.Erase("control");
@@ -135,21 +133,28 @@ partial class App:Form {
   string data;Job j=Planner.Parse(input,out data);
   if(j==Job.Stop){StopNow();return;}if(j==Job.Lock){Lock();return;}
   if(j==Job.Resume){state.Text="Use the Resume button";return;}
-  if(gate.Stopped||busy)return;
+  if(gate.Stopped||busy||string.IsNullOrWhiteSpace(input))return;
+  if(j==Job.Unknown&&Conversation.Question(input)&&(!Agent.Multi(input)||input.TrimEnd().EndsWith("?"))){j=Job.Ask;data=Conversation.Clean(input);}
+  output.Text="Working…";
   busy=true;var t=gate.Ticket;voice.Silence();state.Text="Planning • "+j;
   try{
+   if(j==Job.Unknown||j==Job.Ask){
+    var local=Conversation.Answer(j==Job.Ask?data:input);
+    if(local!=null){output.Text=local;state.Text="Answered locally";if(sound.Checked)voice.Say(local,(int)rate.Value);return;}
+   }
    if((j==Job.Find||j==Job.Locate)&&hands.Watched==null){state.Text="Choose Local vision and Watch window first";return;}
    if(j==Job.Input||j==Job.Find||j==Job.Locate){
     try{Agent.Local(input);}catch(FormatException){state.Text="Unsupported input • see Commands";return;}
    }
-   if(j==Job.Locate||j==Job.Find||j==Job.Input||j==Job.Unknown||j==Job.Plan||j==Job.Window||j==Job.Type||j==Job.CalcKey||Agent.Multi(input)){
+   if(j==Job.Locate||j==Job.Find||j==Job.Input||j==Job.Unknown||j==Job.Plan||j==Job.Window||j==Job.Type||j==Job.CalcKey||(j!=Job.Ask&&Agent.Multi(input))){
     await RunGoal(input,j==Job.Plan?data:input,t);return;
    }
    int i=providers.SelectedIndex;string m=model.Text;DateTime until=DateTime.MinValue;
    if(j==Job.Ask||j==Job.Search){
     if(Planner.Sensitive(data)||data.Length==0)throw new UnauthorizedAccessException();
+    if(j==Job.Ask&&i!=0&&i!=7&&vault.Read("api"+i)==""){state.Text="Save a key for "+Router.Names[i]+" first";return;}
     until=DateTime.UtcNow.AddSeconds(45);
-    if(!Yes("Send this text for "+j+" to "+(j==Job.Ask?Router.Origins[i]+" / "+m:"Google via default browser")+"?\n\n"+data+"\n\nOne request with rate-limit retries. Approve within 45 seconds. Provider charges may apply. Do not send secrets."))return;
+    if(!Yes("Send this text for "+j+" to "+(j==Job.Ask?Router.Origins[i]+" / "+m:"Google via default browser")+"?\n\n"+data+"\n\nOne request with rate-limit retries. Approve within 45 seconds. Provider charges may apply. Do not send secrets.")){state.Text="Cancelled";return;}
    }
    state.Text="Working • "+j;string result="";Task<string> task=null;
    gate.Run(j,t,()=>{
@@ -165,14 +170,15 @@ partial class App:Form {
    },until);
    state.Text=j==Job.Ask?"Waiting for provider":"Verifying";
    if(task!=null)result=await task;
-   t.ThrowIfCancellationRequested();output.Text=result;state.Text="Ready";
+   t.ThrowIfCancellationRequested();output.Text=string.IsNullOrWhiteSpace(result)?"No answer received. Try another model.":result;state.Text="Ready";
    history.Items.Insert(0,DateTime.Now.ToString("T")+"    "+j);
    if(history.Items.Count>80)history.Items.RemoveAt(80);
    if(sound.Checked&&j!=Job.Help&&j!=Job.Ask&&!gate.Stopped)voice.Say(result,(int)rate.Value);
   }catch(UnauthorizedAccessException){state.Text="Blocked • check control or sensitive text";}
   catch(OperationCanceledException){if(!gate.Stopped)state.Text="Timed out";}
+  catch(HttpRequestException){if(!gate.Stopped)state.Text="Check model service or internet connection";}
   catch{if(!gate.Stopped)state.Text="Failed • check device, service or workspace";}
-  finally{busy=false;if(!gate.Stopped&&state.Text.StartsWith("Planning"))state.Text="Ready";}
+  finally{busy=false;if(!gate.Stopped&&output.Text=="Working…")output.Text=state.Text;if(!gate.Stopped&&state.Text.StartsWith("Planning"))state.Text="Ready";}
  }
 }
 

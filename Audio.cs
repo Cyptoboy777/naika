@@ -22,6 +22,7 @@ sealed class Capture : IDisposable {
  readonly Timer timer=new Timer{Interval=25};
  readonly int size=Marshal.SizeOf(typeof(Header));
  readonly List<short> samples=new List<short>();
+ readonly Queue<short[]> lead=new Queue<short[]>();
  int quiet;double floor=100;
  static void Require(int code){if(code!=0)throw new InvalidOperationException("Audio input error "+code);}
  public void Start(Action<short[]> phrase,Action<int> meter){
@@ -43,11 +44,14 @@ sealed class Capture : IDisposable {
     if(waveInAddBuffer(device,p,size)!=0){Dispose();meter(-1);return;}
     if(block.Length==0)continue;
     double rms=Math.Sqrt(block.Average(x=>(double)x*x));meter(Math.Min(100,(int)(rms/42)));
-    if(rms>Math.Max(210,2.7*floor))quiet=0;
-    else if(samples.Count==0){floor=.96*floor+.04*rms;continue;}else quiet++;
+    if(rms>Math.Max(145,2.55*floor)){
+     while(lead.Count>0)samples.AddRange(lead.Dequeue());
+     quiet=0;
+    }
+    else if(samples.Count==0){floor=.96*floor+.04*rms;lead.Enqueue(block);if(lead.Count>4)lead.Dequeue();continue;}else quiet++;
     samples.AddRange(block);
     if(quiet>=15||samples.Count>=150400){
-     var clip=samples.Take(samples.Count-quiet*640).ToArray();samples.Clear();quiet=0;
+     var clip=samples.Take(samples.Count-Math.Max(0,quiet-2)*640).ToArray();samples.Clear();quiet=0;
      if(clip.Length>=2560)phrase(clip);
     }
    }
@@ -63,7 +67,7 @@ sealed class Capture : IDisposable {
     Marshal.FreeHGlobal(Marshal.ReadIntPtr(p));Marshal.FreeHGlobal(p);
    }
   }
-  waveInClose(device);device=IntPtr.Zero;samples.Clear();
+  waveInClose(device);device=IntPtr.Zero;samples.Clear();lead.Clear();
  }
 }
 class Ear {

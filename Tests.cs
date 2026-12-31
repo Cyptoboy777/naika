@@ -28,6 +28,18 @@ class Tests {
  public static int Run(){
   string root=Path.Combine(Path.GetTempPath(),"naika"+Guid.NewGuid().ToString("N"));
   try{
+   string intentText;
+   Check(Planner.Parse("please naaku calculator ni open chesi pettu",out intentText)==Job.Calculator,"polite mixed command");
+   Check(Planner.Parse("హే నైకా ఇప్పుడు టైం ఎంత చెప్పు",out intentText)==Job.Time,"Telugu wake question");
+   Check(Planner.Parse("Chrome open chaiye",out intentText)==Job.Window&&intentText=="open browser","Chrome alias");
+   Check(Planner.Parse("settings open cheyyi",out intentText)==Job.Settings,"settings launch intent");
+   Check(Agent.Local("open file explorer then time")[0].Kind==Job.Explorer,"explorer sequence");
+   Check(Planner.Parse("ask open calculator then open notepad",out intentText)==Job.Ask,"ask stays text");
+   Check(Conversation.Question("AI అంటే ఏమిటి")&&Conversation.Question("Why is the sky blue"),"question recognition");
+   Check(Conversation.Answer("Hey Naika nee peru enti").Contains("NAIKA"),"local identity");
+   Check(Whisper.LevelSpeech(new short[]{0,1000,-1000})[1]==6000,"soft speech gain");
+   Check(Whisper.LevelSpeech(new short[]{short.MinValue})[0]==short.MinValue,"peak safe");
+   Check(Whisper.LevelSpeech(new short[]{60})[0]==60,"quiet noise unchanged");
    var watch=Stopwatch.StartNew();var v=new Vault(root);
    Check(Insight.Analyze("Loading please wait","test").State=="waiting","wait on busy window");
    Check(!Insight.Analyze("Password","password").Found,"protected window does not match");
@@ -146,7 +158,7 @@ class Tests {
    Deny(()=>pending.GetAwaiter().GetResult(),"pending HTTP cancelled");
    {var b=new Brake(()=>g.Stop(true));lines.Add("F8 registration available: "+b.Ready);b.Close();}
    lines.Add("English recognizers: "+System.Linq.Enumerable.Count(System.Speech.Recognition.SpeechRecognitionEngine.InstalledRecognizers(),r=>r.Culture.TwoLetterISOLanguageName=="en"));
-   v.Write("control","v2");
+   v.Write("control","v3");
    watch.Restart();using(var app=new App(v)){
     app.CreateControl();var handle=app.Handle;
     using(var bmp=new System.Drawing.Bitmap(app.Width,app.Height)){app.DrawToBitmap(bmp,new System.Drawing.Rectangle(0,0,bmp.Width,bmp.Height));}
@@ -155,7 +167,7 @@ class Tests {
     app.ShowInTaskbar=false;app.Opacity=0;app.Show();
     watch.Restart();while(!app.ReadyForTest&&watch.ElapsedMilliseconds<2500){Application.DoEvents();Thread.Sleep(10);}
     Check(app.ReadyForTest,"startup with F8 message loop");
-    app.MuteForTest();app.Act("note synthetic");app.Act("save note");
+    app.MuteForTest();app.Act("hello");Check(app.ReplyForTest.Contains("నమస్తే"),"visible local greeting");app.Act("note synthetic");app.Act("save note");
     Check(v.Notes().Length==2,"UI to encrypted note");
     app.Act("note second then save note");
     watch.Restart();while(v.Notes().Length<3&&watch.ElapsedMilliseconds<2000){Application.DoEvents();Thread.Sleep(10);}

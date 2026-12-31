@@ -10,9 +10,10 @@ using System.Security.Cryptography;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
 
-enum Job { Locate, Find, Input, Plan, Window, Type, CalcKey, Unknown, Time, Help, Screen, Calculator, Notepad, Search, Note, Save, Folder, Ask, Stop, Resume, Lock }
+enum Job { Settings, Explorer, Locate, Find, Input, Plan, Window, Type, CalcKey, Unknown, Time, Help, Screen, Calculator, Notepad, Search, Note, Save, Folder, Ask, Stop, Resume, Lock }
 class Planner {
  public static readonly Dictionary<string,Job> Words = new Dictionary<string,Job>{
+ {"open settings",Job.Settings},{"open file explorer",Job.Explorer},{"open explorer",Job.Explorer},
  {"తర్వాతి ట్యాబ్",Job.Window},{"స్క్రోల్ డౌన్",Job.Window},{"బ్రౌజర్ తెరువు",Job.Window},{"next tab",Job.Window},{"previous tab",Job.Window},{"scroll down",Job.Window},{"scroll up",Job.Window},{"maximize",Job.Window},{"minimize",Job.Window},{"restore window",Job.Window},{"switch notepad",Job.Window},{"switch browser",Job.Window},{"switch calculator",Job.Window},{"open browser",Job.Window},
  {"stop",Job.Stop},{"naika stop",Job.Stop},{"cancel everything",Job.Stop},{"pause",Job.Stop},{"ఆపు",Job.Stop},{"ఆగు",Job.Stop},{"lock privacy",Job.Lock},{"continue",Job.Resume},
  {"what time is it",Job.Time},{"time",Job.Time},{"టైమ్ చెప్పు",Job.Time},{"సమయం",Job.Time},{"help",Job.Help},{"screen",Job.Screen},{"check screen",Job.Screen},
@@ -61,7 +62,7 @@ class Gate {
     case Job.Time:case Job.Help:break;
     case Job.Ask:if(grant<=DateTime.UtcNow)throw new UnauthorizedAccessException();break;
     case Job.Search:if(grant<=DateTime.UtcNow||!Control)throw new UnauthorizedAccessException();break;
-    case Job.Locate:case Job.Find:case Job.Input:case Job.Window:case Job.Type:case Job.CalcKey:case Job.Screen:case Job.Note:case Job.Save:case Job.Folder:case Job.Calculator:case Job.Notepad:
+    case Job.Settings:case Job.Explorer:case Job.Locate:case Job.Find:case Job.Input:case Job.Window:case Job.Type:case Job.CalcKey:case Job.Screen:case Job.Note:case Job.Save:case Job.Folder:case Job.Calculator:case Job.Notepad:
      if(!Control)throw new UnauthorizedAccessException();break;
     default:throw new UnauthorizedAccessException();
    }
@@ -108,7 +109,7 @@ class Router {
   using(var client=new HttpClient(handler)){
    client.Timeout=TimeSpan.FromSeconds(22);client.MaxResponseContentBufferSize=65536;
    if(i>0&&i<7)client.DefaultRequestHeaders.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",key);
-   var body=json.Serialize(new {model=model,messages=plan?new[]{new{role="system",content=Agent.Instruction},new{role="user",content=prompt}}:new[]{new{role="user",content=prompt}},max_tokens=256,stream=false});
+   var body=json.Serialize(new {model=model,messages=plan?new[]{new{role="system",content=Agent.Instruction},new{role="user",content=prompt}}:new[]{new{role="system",content="Answer directly in the user’s language. For mixed Telugu and English, use Telugu with familiar English terms. You only answer questions. Never claim you performed a desktop action."},new{role="user",content=prompt}},max_tokens=256,stream=false});
    for(int n=0;;n++){
     t.ThrowIfCancellationRequested();
     using(var res=await client.PostAsync(Origins[i]+"/chat/completions",new StringContent(body,Encoding.UTF8,"application/json"),t).ConfigureAwait(false)){

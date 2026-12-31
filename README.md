@@ -4,6 +4,12 @@ Use the latest release asset from https://github.com/Cyptoboy777/naika/releases.
 
 Unsigned. Verify Get-FileHash .\NAIKA.exe -Algorithm SHA256 against the same release. No separate Python or Node installation. Requires Windows 11 x64, .NET Framework 4.8 and an AVX2 CPU. Do not disable Windows security to run it.
 
+## 1.1 interaction
+
+Read the scrollable reply above the microphone in full or Mini mode. Try “hello”, “nee peru enti”, “date cheppu”, or “ఇప్పుడు టైం ఎంత చెప్పు”. Local replies need no key. Use Ask for free-form questions. For example, type “AI అంటే ఏమిటి?” and select Ask. Other answers require a running local model or a configured provider and approval. Answers stay in the text panel. Use Run for supported commands, including “open settings” and “open file explorer”. Re-enable control once for the expanded launch permission. A launch request does not verify the destination.
+
+Mixed Auto buffers up to 160 ms before speech and boosts quiet clips before Whisper. Hold to talk for one short request. Review unclear transcripts before choosing Ask or Run. Personal and synthetic phrase matching still precede transcription. Neither synthetic checks nor the text tests measure accuracy on your microphone. Press F8 to stop.
+
 ## First session
 
 1. Start the EXE. Check F8 registered. Choose Allow control for the listed tools. Lock privacy revokes this setting.

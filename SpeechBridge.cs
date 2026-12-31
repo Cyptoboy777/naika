@@ -23,8 +23,14 @@ class Whisper : IDisposable {
    if(!p.WaitForExit(30000)){p.Kill();throw new TimeoutException();}
    t.ThrowIfCancellationRequested();
    if(p.ExitCode!=0)throw new IOException("Speech worker failed");
-   err.Wait();return result.Result.Trim().TrimEnd('.','!','?',',','।').ToLowerInvariant();
+   err.Wait();return result.Result.Trim().TrimEnd('.','!',',','।').ToLowerInvariant();
   }
+ }
+ internal static short[] LevelSpeech(short[] pcm){
+  int peak=pcm.Aggregate(0,(p,x)=>Math.Max(p,Math.Abs((int)x)));
+  if(peak<180||peak>=16000)return pcm;
+  double gain=Math.Min(6.0,16000.0/peak);
+  return pcm.Select(x=>(short)(x*gain)).ToArray();
  }
  public string Read(short[] samples,string lang,CancellationToken t){
   if(root==null){
@@ -103,14 +109,26 @@ partial class App{
    if(s==""&&direct&&mode.SelectedIndex>=2)s=mixedPhrases.Match(Ear.SpeechFrames(pcm));
    if(mode.SelectedIndex>=2&&s==""){
     decoding=true;var lang=new[]{"te","en","auto"}[mode.SelectedIndex-2];state.Text="Recognizing locally";
-    try{s=await Task.Run(()=>whisper.Read(pcm,lang,t),t);}finally{decoding=false;}
+    try{s=await Task.Run(()=>whisper.Read(Whisper.LevelSpeech(pcm),lang,t),t);}finally{decoding=false;}
    }
    if(ticket.IsCancellationRequested||t.IsCancellationRequested||gate.Stopped)return;
+   if(string.IsNullOrWhiteSpace(s)){state.Text="No clear speech • try again";return;}
    s=Planner.Normalize(s);
    if(s=="hey naika"){awake=DateTime.UtcNow.AddSeconds(9);voice.Silence();state.Text="Listening for command";return;}
    string d;Job j=Planner.Parse(s,out d);
    if(j==Job.Stop||j==Job.Lock||direct||s.StartsWith("hey naika ")){
-    awake=DateTime.MinValue;Act(s);
+    awake=DateTime.MinValue;
+    if(j==Job.Unknown&&!Agent.Multi(s)&&Conversation.Answer(s)==null&&!Conversation.Question(s)){
+     if(!busy){
+      if(cmd.TextLength==0)cmd.Text=Conversation.Clean(s);
+      output.Text="I heard: "+Conversation.Clean(s)+"\r\nCheck the text. Choose Ask for an answer or Run for a task.";
+      state.Text="Review speech • no action taken";
+      if(mini)Toggle();
+     }
+     return;
+    }
+    if(j!=Job.Stop&&j!=Job.Lock)mic.Text="Heard • "+s;
+    Act(s);
    }else state.Text="Say Hey Naika first or hold to talk";
   }catch{if(!t.IsCancellationRequested)state.Text="Voice unavailable • retry or teach a phrase";}
  }

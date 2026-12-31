@@ -12,7 +12,7 @@ class Step {
  public Job Kind; public string Value,Command;
 }
 static class Agent {
- public const string Instruction="Convert this user's English, Telugu or mixed desktop request to a JSON array of 1 to 8 command strings. No markdown. Valid commands: open notepad, switch notepad, type TEXT (literal user-provided single line text in an empty Notepad tab), open calculator, switch calculator, press 7+5= (digits and +-*/= only), switch browser, open browser, next tab, previous tab, scroll up, scroll down, maximize, minimize, restore window, note TEXT, save note, check screen, time, open folder. For local vision use point to LABEL for a visible button, select tab LABEL for a visible tab, or find LABEL for user-specified public text. For an explicitly watched window you can also request move X Y, click X Y, drag X Y X Y (coordinates as integer percentages 1-99 only if explicitly given by user), key ctrl+a, key ctrl+tab, key pagedown, write TEXT (Notepad only). Never guess coordinates. Switch target before window commands if needed. No other tools. No sending, secrets or web submission. Never invent user content. Return [] if impossible.";
+ public const string Instruction="Convert this user's English, Telugu or mixed desktop request to a JSON array of 1 to 8 command strings. No markdown. Valid commands: open notepad, switch notepad, type TEXT (literal user-provided single line text in an empty Notepad tab), open calculator, switch calculator, press 7+5= (digits and +-*/= only), switch browser, open browser, next tab, previous tab, scroll up, scroll down, maximize, minimize, restore window, note TEXT, save note, check screen, time, open folder, open settings, open file explorer. For local vision use point to LABEL for a visible button, select tab LABEL for a visible tab, or find LABEL for user-specified public text. For an explicitly watched window you can also request move X Y, click X Y, drag X Y X Y (coordinates as integer percentages 1-99 only if explicitly given by user), key ctrl+a, key ctrl+tab, key pagedown, write TEXT (Notepad only). Never guess coordinates. Switch target before window commands if needed. No other tools. No sending, secrets or web submission. Never invent user content. Return [] if impossible.";
  static readonly string split=@"\s+(?:and then|then|తర్వాత|తరువాత|tarvata|taruvatha|tharvatha|tarvatha|తర్వాతగా)\s+";
  public static bool Multi(string s){return Regex.IsMatch(s,split,RegexOptions.IgnoreCase);}
  public static Step[] Local(string s){return Validate(Regex.Split(s.Trim(),split,RegexOptions.IgnoreCase));}
@@ -35,7 +35,7 @@ static class Agent {
      if(data.Length==0||Planner.Sensitive(data))throw new FormatException();break;
     case Job.CalcKey:
      if(!Regex.IsMatch(data,@"\A[0-9+*/=-]{1,32}\z"))throw new FormatException();break;
-    case Job.Window:case Job.Time:case Job.Save:case Job.Screen:case Job.Notepad:case Job.Calculator:case Job.Folder:break;
+    case Job.Settings:case Job.Explorer:case Job.Window:case Job.Time:case Job.Save:case Job.Screen:case Job.Notepad:case Job.Calculator:case Job.Folder:break;
     default:throw new FormatException();
    }
    return new Step{Kind=j,Value=data,Command=x};
@@ -102,6 +102,10 @@ partial class App{
   try{
    await Agent.Execute(steps,gate,t,async s=>{
     await Task.Yield();t.ThrowIfCancellationRequested();
+    if(s.Kind==Job.Settings||s.Kind==Job.Explorer){
+     gate.Run(s.Kind,t,()=>Desktop.Launch(s.Kind,""),DateTime.MinValue);
+     return await Desktop.Assess(s.Kind,t);
+    }
     if(s.Kind==Job.Time)return DateTime.Now.ToString("t");
     var active=hands.Watched;
     if(s.Kind==Job.Locate){
@@ -139,6 +143,7 @@ partial class App{
     history.Items.Insert(0,DateTime.Now.ToString("T")+"   "+msg);
     if(history.Items.Count>80)history.Items.RemoveAt(80);
    });
+   output.AppendText(Environment.NewLine+"Completed "+steps.Length+" steps.");
    state.Text="Completed • "+steps.Length+" steps";
    if(sound.Checked&&!t.IsCancellationRequested)voice.Say("Task complete",(int)rate.Value);
   }catch(OperationCanceledException){throw;}
